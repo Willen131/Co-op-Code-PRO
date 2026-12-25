@@ -1,0 +1,36 @@
+current_site	operation	arguments
+CMakeLists.txt:20	add_subdirectory	native-cpp/os-capture
+CMakeLists.txt:21	add_subdirectory	native-cpp/speech-engine
+CMakeLists.txt:22	add_subdirectory	native-cpp/media-recorder
+extensions/embedded-browser-cef/CMakeLists.txt:41	add_subdirectory	"""${CEF_ROOT}/libcef_dll"" libcef_dll_wrapper"
+extensions/embedded-browser-cef/CMakeLists.txt:43	find_package	CEF REQUIRED
+extensions/embedded-browser-cef/CMakeLists.txt:44	add_subdirectory	"""${CEF_LIBCEF_DLL_WRAPPER_PATH}"" libcef_dll_wrapper"
+extensions/embedded-browser-cef/CMakeLists.txt:60	find_package	Threads REQUIRED
+extensions/embedded-browser-cef/CMakeLists.txt:61	add_library	cef_sidecar_protocol STATIC src/osr_handler.cpp src/cdp_pipe.cpp src/json.cpp
+extensions/embedded-browser-cef/CMakeLists.txt:69	target_link_libraries	cef_sidecar_protocol PUBLIC dxgi d3d11
+extensions/embedded-browser-cef/CMakeLists.txt:73	target_link_libraries	"cef_sidecar_protocol PUBLIC libcef_dll_wrapper ""${CEF_LIBRARY}"" ${CEF_STANDARD_LIBS}"
+extensions/embedded-browser-cef/CMakeLists.txt:76	add_executable	coop-cef-sidecar WIN32 src/main.cpp
+extensions/embedded-browser-cef/CMakeLists.txt:78	target_link_libraries	coop-cef-sidecar PRIVATE shell32
+extensions/embedded-browser-cef/CMakeLists.txt:83	target_link_libraries	coop-cef-sidecar PRIVATE cef_sidecar_protocol Threads::Threads
+extensions/embedded-browser-cef/CMakeLists.txt:107	add_executable	cef_sidecar_smoke_test tests/smoke.cpp
+extensions/embedded-browser-cef/CMakeLists.txt:108	target_link_libraries	cef_sidecar_smoke_test PRIVATE cef_sidecar_protocol
+extensions/embedded-browser-cef/CMakeLists.txt:112	find_package	Python3 COMPONENTS Interpreter QUIET
+native-cpp/media-recorder/CMakeLists.txt:12	find_package	Threads REQUIRED
+native-cpp/media-recorder/CMakeLists.txt:13	add_library	coop_media_recorder STATIC src/recorder_api.cpp src/overlay_compositor.cpp src/encoder_backend.cpp src/fallback.cpp
+native-cpp/media-recorder/CMakeLists.txt:20	target_link_libraries	coop_media_recorder PRIVATE Threads::Threads ${CMAKE_DL_LIBS}
+native-cpp/media-recorder/CMakeLists.txt:22	target_link_libraries	coop_media_recorder PRIVATE ole32
+native-cpp/media-recorder/CMakeLists.txt:24	find_package	PkgConfig QUIET
+native-cpp/media-recorder/CMakeLists.txt:30	target_link_libraries	coop_media_recorder PRIVATE PkgConfig::LIBAV
+native-cpp/media-recorder/CMakeLists.txt:35	add_executable	recorder_smoke_test tests/recorder_smoke_test.cpp
+native-cpp/media-recorder/CMakeLists.txt:36	target_link_libraries	recorder_smoke_test PRIVATE coop_media_recorder
+native-cpp/media-recorder/CMakeLists.txt:38	target_link_libraries	recorder_smoke_test PRIVATE d3d11
+native-cpp/os-capture/CMakeLists.txt:1	add_library	coop_os_capture STATIC src/capture_api.cpp src/win32_titlebar.cpp src/win32_uia_dxgi.cpp src/linux_capture.cpp src/webauthn.cpp
+native-cpp/os-capture/CMakeLists.txt:5	target_link_libraries	coop_os_capture PUBLIC dwmapi comctl32 gdi32 user32 ole32 oleaut32 uiautomationcore windowscodecs uuid
+native-cpp/os-capture/CMakeLists.txt:10	add_executable	os_capture_test EXCLUDE_FROM_ALL tests/os_capture_test.cpp
+native-cpp/os-capture/CMakeLists.txt:11	target_link_libraries	os_capture_test PRIVATE coop_os_capture
+native-cpp/speech-engine/CMakeLists.txt:8	add_library	coop_speech_engine STATIC src/speech_api.cpp src/vad_dsp.cpp src/gguf_loader.cpp src/backend.cpp
+native-cpp/speech-engine/CMakeLists.txt:12	target_link_libraries	coop_speech_engine PRIVATE whisper ${CMAKE_DL_LIBS}
+native-cpp/speech-engine/CMakeLists.txt:28	add_executable	speech_tests tests/engine.cpp
+native-cpp/speech-engine/CMakeLists.txt:29	target_link_libraries	speech_tests PRIVATE coop_speech_engine
+native-cpp/speech-engine/CMakeLists.txt:38	add_library	speech_test_backend STATIC tests/backend.cpp
+native-cpp/speech-engine/CMakeLists.txt:40	target_link_libraries	speech_test_backend PRIVATE coop_speech_engine whisper

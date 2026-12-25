@@ -1,0 +1,129 @@
+[workspace]
+resolver = "2"
+members = [
+  "core/xtask",
+  "core/crates/coop-primitives",
+  "core/crates/coop-contracts",
+  "core/crates/coop-sqlite",
+  "core/crates/coop-vcs",
+  "core/crates/coop-pty",
+  "core/crates/coop-process-guard",
+  "core/crates/coop-sys-telemetry",
+  "core/crates/coop-ffi-speech",
+  "core/crates/coop-ffi-desktop-os",
+  "core/crates/coop-orchestrator",
+  "core/crates/coop-context-diet",
+  "core/crates/coop-sandbox",
+  "core/crates/coop-mcp",
+  "core/crates/coop-scm",
+  "core/crates/coop-provider-core",
+  "core/crates/coop-provider-claude",
+  "core/crates/coop-provider-cursor",
+  "core/crates/coop-provider-muse",
+  "core/crates/coop-provider-codex",
+  "core/crates/coop-provider-acp",
+  "core/crates/coop-provider-rpc-http",
+  "core/crates/coop-server-runtime",
+  "core/crates/coop-server-gateway",
+  "core/crates/coop-preview-protocol",
+  "core/crates/coop-preview-engine",
+  "core/crates/coop-extension-mgr",
+  "core/bins/coop-server",
+  "core/bins/coop-desktop",
+]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+
+[workspace.dependencies]
+coop-primitives = { path = "core/crates/coop-primitives" }
+coop-contracts = { path = "core/crates/coop-contracts" }
+coop-sqlite = { path = "core/crates/coop-sqlite" }
+coop-vcs = { path = "core/crates/coop-vcs" }
+coop-pty = { path = "core/crates/coop-pty" }
+coop-process-guard = { path = "core/crates/coop-process-guard" }
+coop-sys-telemetry = { path = "core/crates/coop-sys-telemetry" }
+coop-ffi-speech = { path = "core/crates/coop-ffi-speech" }
+coop-ffi-desktop-os = { path = "core/crates/coop-ffi-desktop-os" }
+coop-orchestrator = { path = "core/crates/coop-orchestrator" }
+coop-context-diet = { path = "core/crates/coop-context-diet" }
+coop-sandbox = { path = "core/crates/coop-sandbox" }
+coop-mcp = { path = "core/crates/coop-mcp" }
+coop-scm = { path = "core/crates/coop-scm" }
+coop-provider-core = { path = "core/crates/coop-provider-core" }
+coop-provider-claude = { path = "core/crates/coop-provider-claude" }
+coop-provider-cursor = { path = "core/crates/coop-provider-cursor" }
+coop-provider-muse = { path = "core/crates/coop-provider-muse" }
+coop-provider-codex = { path = "core/crates/coop-provider-codex" }
+coop-provider-acp = { path = "core/crates/coop-provider-acp" }
+coop-provider-rpc-http = { path = "core/crates/coop-provider-rpc-http" }
+coop-server-runtime = { path = "core/crates/coop-server-runtime" }
+coop-server-gateway = { path = "core/crates/coop-server-gateway" }
+coop-preview-protocol = { path = "core/crates/coop-preview-protocol" }
+coop-preview-engine = { path = "core/crates/coop-preview-engine" }
+coop-extension-mgr = { path = "core/crates/coop-extension-mgr" }
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.150"
+thiserror = "2.0.12"
+bytes = "1.10.1"
+sha2 = "0.10.9"
+hmac = "0.12.1"
+base64 = "0.22.1"
+ed25519-dalek = { version = "2.1.1", features = ["rand_core"] }
+p256 = { version = "0.13.2", features = ["ecdsa"] }
+rand = "0.8.5"
+parking_lot = "0.12.3"
+tokio = { version = "1.45.0", features = [
+  "rt-multi-thread",
+  "macros",
+  "sync",
+  "time",
+  "net",
+  "io-util",
+  "process",
+  "fs",
+  "signal",
+] }
+tokio-util = { version = "0.7", features = ["io"] }
+axum = { version = "0.8.4", features = ["ws", "macros"] }
+reqwest = { version = "0.12.15", default-features = false, features = [
+  "json",
+  "stream",
+  "rustls-tls",
+] }
+rusqlite = { version = "0.35.0", features = ["bundled", "backup", "functions"] }
+portable-pty = "0.9.0"
+sysinfo = "0.39.3"
+tracing = "0.1.41"
+tracing-subscriber = { version = "0.3.19", features = ["env-filter", "json"] }
+regex = "1.11.1"
+zstd = "0.13.3"
+tar = "0.4.44"
+keyring = { version = "3.6.2", features = ["windows-native"] }
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+panic = "abort"
+strip = true
+
+# Keep LLVM's optimization units small enough for rustc 1.100.1 on Windows GNU.
+[profile.release.package.coop-server-runtime]
+opt-level = 2
+
+[profile.release.package.coop-server-gateway]
+opt-level = 2
+codegen-units = 8

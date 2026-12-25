@@ -1,0 +1,69 @@
+# Dependencies & package stores
+node_modules/
+.pnpm-store/
+.bun
+.turbo
+
+# Build outputs (anchored so core/crates/*/build/ Rust source modules are NEVER ignored)
+/target/
+native/**/target/
+/build/
+native-cpp/*/build/
+extensions/*/build/
+/dist/
+apps/*/dist/
+apps/*/dist-exe/
+packages/*/dist/
+**/.generated/
+*.tsbuildinfo
+
+# Local caches, scratch sandboxes & logs
+.cache/
+.tmp/
+core/**/.tmp/
+.logs/
+.coop-code/
+*.log
+
+# Python / C++ / Windows debug residue
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.pdb
+*.dmp
+
+# Release & signing artifacts
+release/
+release-mock/
+*.tar.zst
+*.exe
+*.sig
+*.key
+
+# Environment & IDE files
+.env*
+!.env.example
+.DS_Store
+.idea/
+
+# Frontend & E2E test outputs
+apps/web/.playwright/
+apps/web/playwright-report/
+apps/web/src/components/__screenshots__/
+__screenshots__/
+.vitest-*
+test-results/
+coverage/
+.tanstack/
+scripts/.e2e/
+
+# Maintainer scratch & legacy local directories
+.plans/
+/audits/
+.gstack/
+.vercel/
+.showcase/
+squashfs-root/
+artifacts/app-store/screenshots/
+.github/pr-assets/

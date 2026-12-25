@@ -1,0 +1,52 @@
+{
+  "name": "@coop-code/monorepo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare": "vp config --no-agent",
+    "dev": "node scripts/dev-runner.ts dev",
+    "profile:startup": "node scripts/profile-startup.mjs",
+    "dev:share": "node scripts/dev-runner.ts dev --share",
+    "dev:server": "node scripts/dev-runner.ts dev:server",
+    "dev:web": "node scripts/dev-runner.ts dev:web",
+    "dev:desktop": "node scripts/dev-runner.ts dev:desktop",
+    "icons:export": "node scripts/export-brand-icons.ts",
+    "icons:check": "node scripts/export-brand-icons.ts --check",
+    "i18n:check": "node scripts/i18n-check.ts",
+    "licenses:sync": "node scripts/sync-third-party-license-notices.ts",
+    "build": "vp run --filter @coop-code/web build",
+    "typecheck": "vp run -r --cache --concurrency-limit 4 typecheck",
+    "tc": "vp run -r --cache --concurrency-limit 4 typecheck",
+    "check:changed": "node scripts/check-changed.ts",
+    "report:renders": "node scripts/render-metrics.ts",
+    "lint": "vp lint --report-unused-disable-directives",
+    "i18n:untranslated": "node scripts/i18n-untranslated.ts",
+    "knip": "knip --preprocessor ./scripts/knip-schemas.ts",
+    "knip:check": "vp run knip:check:all",
+    "knip:check:files": "knip --include files,dependencies --no-config-hints",
+    "knip:check:exports": "knip --workspace apps/web --exports --preprocessor ./scripts/knip-schemas.ts --no-config-hints",
+    "knip:production": "knip --production --preprocessor ./scripts/knip-schemas.ts",
+    "test": "vp run -r test",
+    "test:cached": "node scripts/test-cached.ts",
+    "fmt": "vp fmt",
+    "fmt:check": "vp fmt --check",
+    "rust:codegen:contracts": "cargo run -p xtask -- contracts generate",
+    "rust:check:dag": "cargo run -p xtask -- arch",
+    "rust:clippy": "cargo clippy --workspace --lib --bins --locked -- -F clippy::unwrap_used -F clippy::expect_used -F clippy::todo -F clippy::unimplemented -F clippy::dbg_macro -D warnings && cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "rust:test": "cargo test --workspace --locked",
+    "rust:build:release": "cargo build --locked --release -p coop-server -p coop-desktop",
+    "rust:package:cef": "cargo run -p xtask -- cef package",
+    "clean": "rm -rf node_modules apps/*/node_modules packages/*/node_modules apps/*/dist packages/*/dist .vite-plus apps/*/.vite-plus packages/*/.vite-plus"
+  },
+  "devDependencies": {
+    "@effect/tsgo": "0.67.1",
+    "@shadcn/lint": "0.1.5",
+    "@types/node": "catalog:",
+    "knip": "6.34.0",
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": "26.13.1"
+  },
+  "packageManager": "pnpm@12.14.0"
+}

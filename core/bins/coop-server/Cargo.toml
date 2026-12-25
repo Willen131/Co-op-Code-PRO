@@ -1,0 +1,26 @@
+[package]
+name = "coop-server"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+coop-sqlite.workspace = true
+coop-pty.workspace = true
+coop-process-guard.workspace = true
+coop-mcp.workspace = true
+coop-server-runtime.workspace = true
+coop-server-gateway.workspace = true
+rusqlite.workspace = true
+axum.workspace = true
+parking_lot.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+thiserror.workspace = true

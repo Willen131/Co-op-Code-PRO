@@ -1,0 +1,102 @@
+/* Controls sit on the left of the footer and the send button keeps the right edge. */
+.coop-code-layer [data-chat-composer-controls="footer"] {
+  margin-inline-end: auto;
+  justify-content: flex-start;
+}
+
+/* OpenDesign concentric tray shell: 20px outer = 16px inner card + 4px tray padding. */
+.composer-tray-shell {
+  --chat-composer-drawer-inset: 1.375rem;
+  border-radius: 20px;
+}
+
+[data-chat-composer-main-surface="true"]:focus-within {
+  border-color: color-mix(in srgb, var(--text-primary) 18%, transparent);
+}
+
+/* Standalone hosts without ComposerSurface.Main (e.g. IssueCommentComposer) act as the inner card. */
+.composer-tray-host:not(:has([data-chat-composer-main-surface])) {
+  background-color: var(--bg-composer);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--od-shadow-composer-card);
+  transition: border-color 150ms ease;
+}
+
+.composer-tray-host:not(:has([data-chat-composer-main-surface])):focus-within {
+  border-color: color-mix(in srgb, var(--text-primary) 18%, transparent);
+}
+
+/* Empty-thread hero centering: cluster headline and composer slightly above center while staying scrollable. */
+.draft-hero-overlay::before,
+.draft-hero-overlay::after {
+  content: "";
+  display: block;
+}
+
+.draft-hero-overlay::before {
+  flex: 1 0 1.5rem;
+}
+
+.draft-hero-overlay::after {
+  flex: 1.5 0 1.5rem;
+}
+
+[data-slot="composer-shell"]:has([data-composer-banner-surface="attached"])
+  [data-chat-composer-mobile-collapsed="true"] {
+  min-height: calc(1rem + 1px);
+}
+
+/* Full-capsule interactive controls inside the tray bottom lip and composer footer. */
+[data-slot="composer-context-strip"] :is([data-composer-context-control], [data-slot="button"]) {
+  border-radius: 9999px;
+}
+
+[data-chat-composer-footer="true"]
+  :is(
+    [data-chat-composer-controls="footer"] button,
+    [data-chat-composer-resting-controls="true"] button
+  ) {
+  border-radius: 9999px;
+}
+
+/* Draft hero single-column alignment and compact capsule trigger sizing. */
+[data-draft-start-actions] {
+  max-width: var(--chat-content-max-width);
+}
+
+.composer-hero-pill-bar [data-slot="button"] {
+  width: auto;
+  height: 1.75rem;
+  border-radius: 9999px;
+  padding-inline: 0.625rem;
+  font-size: 0.8125rem;
+}
+
+.composer-hero-pill-bar [data-slot="button"]::before {
+  border-radius: 9999px;
+}
+
+.composer-result-label {
+  font-size: 0.8125rem;
+}
+.composer-inline-references [data-slot="context-chip"] {
+  height: 1.375rem;
+  max-width: min(100%, 18rem);
+  gap: var(--spacing);
+  padding-inline: calc(var(--spacing) * 1.5);
+  border-radius: var(--radius-md);
+  background-color: var(--muted);
+  vertical-align: middle;
+}
+.composer-inline-references [data-slot="context-chip-label"],
+.composer-inline-references [data-assistant-citation-chip] > a {
+  align-self: center;
+}
+
+:where(html:lang(zh-CN), html:lang(zh)) .coop-code-layer [data-user-message-body],
+:where(html:lang(zh-CN), html:lang(zh)) .coop-code-layer .chat-markdown {
+  line-height: 1.75;
+}
+.coop-code-layer [data-user-message-body] {
+  line-height: 1.6;
+}

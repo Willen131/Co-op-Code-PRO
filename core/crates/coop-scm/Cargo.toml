@@ -1,0 +1,22 @@
+[package]
+name = "coop-scm"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+coop-vcs.workspace = true
+coop-process-guard.workspace = true
+reqwest.workspace = true
+tokio.workspace = true
+parking_lot.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+base64.workspace = true
+regex.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

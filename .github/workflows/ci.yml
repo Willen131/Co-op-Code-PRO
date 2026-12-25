@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  rust-native:
+    name: Rust L0-L4, C++20 & Arch DAG
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Ensure CMake & Ninja
+        run: |
+          if ! command -v cmake >/dev/null || ! command -v ninja >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake ninja-build pkg-config g++
+          fi
+          cmake --version
+          ninja --version
+          g++ --version | head -n 1
+
+      - name: Cache whisper.cpp v1.8.2 source archive
+        id: whisper_cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/whisper-src
+          key: whisper-cpp-src-v1.8.2-bcee2558
+
+      - name: Fetch verified whisper.cpp v1.8.2 archive on cache miss
+        if: steps.whisper_cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .cache/whisper-src
+          curl -fsSL "https://codeload.github.com/ggml-org/whisper.cpp/tar.gz/refs/tags/v1.8.2" \
+            -o .cache/whisper-src/whisper.tar.gz
+          echo "bcee25589bb8052d9e155369f6759a05729a2022d2a8085c1aa4345108523077  .cache/whisper-src/whisper.tar.gz" \
+            | sha256sum -c -
+
+      - name: Setup Rust stable (Edition 2024)
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          components: clippy
+
+      - name: Cache Cargo registry & build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: rust-native-v020
+          cache-on-failure: true
+
+      - name: Verify 5-Layer Architecture DAG, Contracts & xtask tests
+        run: |
+          cargo test -p xtask --locked
+          cargo xtask arch
+          cargo xtask contracts
+          cargo xtask contracts generate --check
+
+      - name: Build & test C++20 static libraries + CEF protocol sidecar
+        run: |
+          cmake -S . -B build/native-cpp -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/native-cpp --target all os_capture_test --parallel
+          ./build/native-cpp/native-cpp/os-capture/os_capture_test
+          ./build/native-cpp/native-cpp/media-recorder/recorder_smoke_test
+          cmake -S native-cpp/speech-engine -B build/speech-test -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+          cmake --build build/speech-test --parallel
+          ctest --test-dir build/speech-test --no-tests=error --output-on-failure
+          cmake -S extensions/embedded-browser-cef -B build/cef-standalone -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCOOP_WITH_CEF=OFF
+          cmake --build build/cef-standalone --parallel
+          ctest --test-dir build/cef-standalone --output-on-failure
+
+      - name: Verify native CEF extension packaging via xtask
+        run: |
+          cargo xtask cef package \
+            --binary build/cef-standalone/coop-cef-sidecar \
+            --out-dir "$RUNNER_TEMP/cef-package-ci" \
+            --os linux \
+            --arch x86_64 \
+            --signing-seed-hex 1111111111111111111111111111111111111111111111111111111111111111 \
+            --json
+
+      - name: Check workspace and enforce forbidden Clippy lints
+        run: >-
+          cargo clippy --workspace --all-targets --locked --
+          -D clippy::unwrap_used -D clippy::expect_used -D clippy::todo
+          -D clippy::unimplemented -D clippy::dbg_macro
+
+      - name: Test Rust workspace
+        run: cargo test --workspace --locked --no-fail-fast
+        env:
+          COOP_CODE_HOME: ${{ runner.temp }}/coop-ci
+          COOP_CEF_SIDECAR_BIN: ${{ github.workspace }}/build/cef-standalone/coop-cef-sidecar
+
+  web-frontend:
+    name: Web and Client Runtime typecheck, lint, Knip & i18n
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Setup Vite+ & cached pnpm workspace
+        uses: ./.github/actions/setup-ci-deps
+
+      - name: Check i18n catalogs across 10 locales
+        run: node scripts/i18n-check.ts
+
+      - name: Typecheck Web and Client Runtime
+        run: |
+          node_modules/.bin/effect-tsgo tsrs --noEmit -p packages/client-runtime/tsconfig.json
+          node_modules/.bin/effect-tsgo tsrs --noEmit -p apps/web/tsconfig.json
+
+      - name: Lint Web UI & shared client packages
+        run: vp lint apps/web/src packages/contracts/src packages/client-runtime/src packages/shared/src
+
+      - name: Check unused files & exports
+        run: vp run knip:check

@@ -1,0 +1,150 @@
+use super::*;
+use crate::vad::SileroVad;
+use std::fs;
+
+unsafe extern "C" {
+    fn coop_speech_mapped_bytes(generation: u64) -> usize;
+}
+
+#[link(name = "speech_test_backend", kind = "static")]
+unsafe extern "C" {
+    fn coop_speech_test_adapter(enabled: bool) -> bool;
+}
+
+struct TestAdapter;
+
+impl Drop for TestAdapter {
+    fn drop(&mut self) {
+        // SAFETY: clears only this test thread's adapter override.
+        unsafe { coop_speech_test_adapter(false) };
+    }
+}
+
+fn mapped(generation: u64) -> usize {
+    // SAFETY: registry lookup by value, no borrowed handles.
+    unsafe { coop_speech_mapped_bytes(generation) }
+}
+
+fn fixture() -> Vec<u8> {
+    let mut bytes = b"GGUF".to_vec();
+    bytes.extend(3_u32.to_le_bytes());
+    bytes.extend(1_u64.to_le_bytes());
+    bytes.extend(0_u64.to_le_bytes());
+    bytes.extend(1_u64.to_le_bytes());
+    bytes.push(b'w');
+    bytes.extend(1_u32.to_le_bytes());
+    bytes.extend(1_u64.to_le_bytes());
+    bytes.extend(0_u32.to_le_bytes());
+    bytes.extend(0_u64.to_le_bytes());
+    bytes.resize(64, 0);
+    bytes.extend(0.5_f32.to_le_bytes());
+    bytes
+}
+
+type Test = Result<(), Box<dyn std::error::Error>>;
+
+fn test_path(name: &str) -> PathBuf {
+    Path::new(env!("OUT_DIR")).join(format!("{}-{name}.gguf", std::process::id()))
+}
+
+#[test]
+fn validates_gguf_tensor_extent_and_version_before_mapping() -> Test {
+    let file = test_path("invalid");
+    let engine = SpeechEngine::new(SpeechUnloadTimeout::Immediately)?;
+    let key = ModelKey::new("bad", &file, AccelerationPolicy::Cpu);
+    let good = fixture();
+    for bad in [0, 4, 33, 37, 45, 49] {
+        let mut corrupt = good.clone();
+        corrupt[bad] = 255;
+        fs::write(&file, &corrupt)?;
+        assert!(matches!(
+            engine.capabilities(&key),
+            Err(SpeechError::Native(1))
+        ));
+    }
+    fs::write(&file, &good[..good.len() - 1])?;
+    assert!(engine.capabilities(&key).is_err());
+    fs::remove_file(file)?;
+    Ok(())
+}
+
+#[test]
+fn rejects_non_whisper_tensors_but_vad_still_scores_frames() -> Test {
+    let file = test_path("idle");
+    let bytes = fixture();
+    fs::write(&file, &bytes)?;
+    let engine = SpeechEngine::new(SpeechUnloadTimeout::default())?;
+    assert_eq!(engine.generation(), None);
+    let key = ModelKey::new("test", &file, AccelerationPolicy::Auto);
+    let samples: [f32; 512] = std::array::from_fn(|i| (i as f32 * 0.15).sin() * 0.2);
+    let audio = BorrowedPcm16kMono::new(&samples)?;
+    assert!(matches!(
+        engine.transcribe(&key, audio, "{}"),
+        Err(SpeechError::Native(1))
+    ));
+    assert_eq!(engine.generation(), None);
+    let silence = BorrowedPcm16kMono::new(&[0.; 512])?;
+    let vad = SileroVad::load(&file)?;
+    assert_eq!(
+        vad.recording(audio, true)?.take_filtered(512, true),
+        vec![0..512]
+    );
+    assert_eq!(vad.filter_pcm(audio, true)?.len(), 512);
+    assert!(vad.filter_pcm(silence, true)?.is_empty());
+    assert!(
+        vad.recording(silence, true)?
+            .take_filtered(512, true)
+            .is_empty()
+    );
+    vad.unload();
+
+    let gpu = ModelKey::new("test", &file, AccelerationPolicy::GpuDevice("gpu:1".into()));
+    assert!(matches!(
+        engine.capabilities(&gpu),
+        Err(SpeechError::Native(5))
+    ));
+    fs::remove_file(file)?;
+    Ok(())
+}
+
+#[path = "whisper_tests.rs"]
+mod whisper;
+
+#[test]
+fn adapter_receives_original_pointer_and_replays_after_gpu_error() -> Test {
+    // SAFETY: this thread selects a static adapter until the guard drops.
+    assert!(unsafe { coop_speech_test_adapter(true) });
+    let _adapter = TestAdapter;
+    let file = test_path("adapter");
+    fs::write(&file, fixture())?;
+    let engine = SpeechEngine::new(SpeechUnloadTimeout::Never)?;
+    let key = ModelKey::new("adapter", &file, AccelerationPolicy::Auto);
+    let samples = [0.1; 512];
+    let pcm = BorrowedPcm16kMono::new(&samples)?;
+    let options = format!("{{\"address\":{}}}", samples.as_ptr() as usize);
+    assert_eq!(
+        engine.transcribe(&key, pcm, &options)?.committed,
+        "borrowed"
+    );
+    let generation = engine.generation().ok_or(SpeechError::Cancelled)?;
+    let updates = engine.transcribe_chunks(&key, &[pcm; 3], &options)?;
+    assert_eq!(
+        updates.iter().map(|u| u.revision).collect::<Vec<_>>(),
+        [1, 3, 4, 5]
+    );
+    assert_eq!(updates[0].text.tentative, "GPU");
+    assert_eq!(updates[1].text.tentative, "CPU");
+    assert_eq!(updates[3].text.committed, "complete");
+    assert_eq!(mapped(generation), 0);
+    let cpu = engine.generation();
+    assert_eq!(
+        engine.transcribe_chunks(&key, &[pcm; 3], &options)?[0]
+            .text
+            .tentative,
+        "CPU"
+    );
+    assert_eq!(engine.generation(), cpu);
+    engine.unload();
+    fs::remove_file(file)?;
+    Ok(())
+}

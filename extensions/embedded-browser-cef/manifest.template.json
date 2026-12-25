@@ -1,0 +1,14 @@
+{
+  "id": "embedded-browser-cef",
+  "version": "${version}",
+  "protocolVersion": 1,
+  "os": "${os}",
+  "arch": "${arch}",
+  "archive_sha256": "${sha256}",
+  "archive_size_bytes": "${archive_size_bytes}",
+  "entry_binary": "${entry_binary}",
+  "min_host_version": "${min_host_version}",
+  "manifest_url": "${releaseBaseUrl}/manifest.json",
+  "downloadUrl": "${releaseBaseUrl}/${archive_name}",
+  "download_urls": ["${releaseBaseUrl}/${archive_name}"]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@coop-code/issue-tracker-linear",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./shared/issueUrl": {
+      "types": "./src/shared/issueUrl.ts",
+      "import": "./src/shared/issueUrl.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "effect-tsgo tsrs --noEmit",
+    "test": "vp test run --config ../../vite.config.ts --dir . --passWithNoTests"
+  },
+  "dependencies": {
+    "@coop-code/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

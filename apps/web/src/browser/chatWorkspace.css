@@ -1,0 +1,606 @@
+.coop-code-layer {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  inset: 0;
+  min-width: 0;
+}
+.coop-rail[data-macos] header {
+  margin-left: -8px;
+  padding-left: max(10px, var(--desktop-window-controls-inset, 90px));
+}
+.coop-code-layer.coop-away {
+  visibility: hidden;
+  pointer-events: none;
+}
+.coop-browser.coop-away {
+  transform: translateX(-200vw);
+  pointer-events: none;
+}
+
+/* The Chat surfaces read the app's OpenDesign tokens, so they follow light/dark and themes. */
+:root {
+  --coop-chassis: var(--bg-chassis);
+  --coop-canvas: var(--bg-canvas);
+  --coop-rail: var(--bg-chassis);
+  --coop-card: var(--bg-card);
+  --coop-hover: var(--bg-track);
+  --coop-selected: var(--bg-float-pill);
+  --coop-control: var(--bg-track);
+  --coop-edge: var(--border-hairline);
+  --coop-ink: var(--text-primary);
+  --coop-secondary: var(--text-muted);
+  --coop-accent: var(--emerald-accent);
+  --coop-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Chat / Code segmented control: 28px tall pill to line up with the titlebar icon buttons. */
+.coop-mode {
+  -webkit-app-region: no-drag;
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: repeat(2, 1fr);
+  align-items: center;
+  flex: none;
+  height: 28px;
+  padding: 2px;
+  border-radius: 9999px;
+  background: var(--bg-track);
+  color: var(--text-muted);
+}
+.coop-mode::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset-block: 2px;
+  inset-inline-start: 2px;
+  width: calc(50% - 2px);
+  border-radius: 9999px;
+  background: var(--bg-float-pill);
+  box-shadow: var(--od-shadow-float-pill);
+  transition: transform 160ms var(--coop-ease);
+}
+.coop-mode:has(> button:last-child[aria-pressed="true"])::before {
+  transform: translateX(100%);
+}
+.coop-mode:dir(rtl):has(> button:last-child[aria-pressed="true"])::before {
+  transform: translateX(-100%);
+}
+.coop-mode > button[aria-pressed] {
+  position: relative;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  transition:
+    background-color 140ms var(--coop-ease),
+    color 140ms var(--coop-ease),
+    opacity 140ms var(--coop-ease);
+}
+.coop-mode > button[aria-pressed="false"]:enabled:hover {
+  background: var(--bg-track-hover);
+  color: var(--text-primary);
+}
+.coop-mode > button[aria-pressed="true"] {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.coop-mode > button[aria-pressed="true"]:enabled:hover {
+  background: transparent;
+}
+.coop-mode > button[aria-pressed]:enabled:active {
+  opacity: 0.85;
+}
+.coop-mode > button[aria-pressed]:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.coop-mode > button > svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .coop-mode::before,
+  .coop-mode > button[aria-pressed] {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .coop-mode::before {
+    border: 1px solid Highlight;
+  }
+}
+
+.coop-browser {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  background: var(--bg-chassis);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+}
+.coop-browser button {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 9999px;
+  color: inherit;
+  font: inherit;
+  line-height: 1.3;
+  transition:
+    background-color 120ms var(--coop-ease),
+    color 120ms var(--coop-ease),
+    opacity 120ms var(--coop-ease);
+}
+.coop-browser button:hover {
+  background: var(--bg-track);
+}
+.coop-browser button:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: transparent;
+}
+.coop-browser svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.coop-browser input {
+  min-width: 0;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--bg-track);
+  color: var(--text-primary);
+  font: inherit;
+  outline: none;
+  transition:
+    border-color 120ms var(--coop-ease),
+    background-color 120ms var(--coop-ease);
+}
+.coop-browser input:focus {
+  background: var(--bg-canvas);
+  border-color: var(--border-strong);
+}
+.coop-browser button:focus-visible,
+.coop-mode button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+/* Site rail */
+.coop-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: clamp(200px, 18vw, 240px);
+  padding: 0 8px 8px;
+  overflow: auto;
+  background: var(--bg-chassis);
+  border-right: 0;
+}
+.coop-rail header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: var(--workspace-topbar-height, 52px);
+  flex: none;
+  padding: 0 2px;
+  margin-bottom: 4px;
+  -webkit-app-region: drag;
+}
+.wco .coop-rail header {
+  margin-bottom: 0;
+}
+.coop-rail header img {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+.coop-rail-label,
+.coop-site,
+.coop-tabs,
+.coop-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.coop-rail-label {
+  justify-content: space-between;
+  padding: 4px 2px 4px 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.coop-rail-label button {
+  color: var(--text-muted);
+}
+.coop-site {
+  justify-content: space-between;
+  border-radius: 12px;
+  color: var(--text-secondary);
+  transition:
+    background-color 120ms var(--coop-ease),
+    color 120ms var(--coop-ease),
+    box-shadow 120ms var(--coop-ease);
+}
+.coop-site:hover {
+  background: var(--bg-track);
+  color: var(--text-primary);
+}
+.coop-site[data-active="true"],
+.coop-site[data-active="true"]:hover {
+  background: var(--sidebar-row-active);
+  color: var(--text-primary);
+}
+.coop-site > button:first-child {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 0 8px;
+  border-radius: 12px;
+  overflow: hidden;
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.coop-site > button:first-child:hover {
+  background: transparent;
+}
+.coop-site[data-active="true"] > button:first-child {
+  font-weight: 500;
+}
+.coop-site > button:last-child {
+  flex: none;
+  margin-right: 3px;
+  color: var(--text-muted);
+  opacity: 0;
+}
+.coop-site:hover > button:last-child,
+.coop-site:focus-within > button:last-child {
+  opacity: 1;
+}
+.coop-site span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--bg-track);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.coop-site[data-active="true"] span {
+  background: var(--bg-subcard);
+  color: var(--text-primary);
+}
+
+/* Tab strip and address bar */
+.coop-stage,
+.coop-pages,
+.coop-guest-tab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.coop-pages {
+  position: relative;
+  margin: 8px 8px 8px 0;
+  border-radius: 16px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  overflow: hidden;
+}
+.coop-tabs + .coop-pages {
+  margin-top: 0;
+}
+.coop-guest-tab[data-active="false"] {
+  position: absolute;
+  inset: 0;
+  transform: translateX(-200vw);
+  pointer-events: none;
+}
+.coop-tabs {
+  flex: none;
+  height: var(--workspace-topbar-height, 52px);
+  padding: 0 max(10px, var(--workspace-native-controls-inset)) 0 4px;
+  gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  background: var(--bg-chassis);
+  border-bottom: 0;
+  -webkit-app-region: drag;
+}
+.coop-tabs::-webkit-scrollbar {
+  display: none;
+}
+.coop-tabs button {
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
+}
+.coop-tabs > div {
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 76px;
+  max-width: 210px;
+  height: 30px;
+  padding-right: 4px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--text-muted);
+  -webkit-app-region: no-drag;
+  transition:
+    background-color 120ms var(--coop-ease),
+    border-color 120ms var(--coop-ease),
+    box-shadow 120ms var(--coop-ease),
+    color 120ms var(--coop-ease);
+}
+.coop-tabs > div:hover {
+  background: var(--bg-track);
+  color: var(--text-primary);
+}
+.coop-tabs > div > button:first-child {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 4px 0 12px;
+  border-radius: 9999px;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  line-height: 28px;
+}
+.coop-tabs > div > button:first-child:hover,
+.coop-tabs > div > button:last-child:not(:hover) {
+  background: transparent;
+}
+.coop-tabs > div > button:last-child {
+  min-width: 20px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 9999px;
+  opacity: 0;
+}
+.coop-tabs > div:hover > button:last-child,
+.coop-tabs > div:focus-within > button:last-child,
+.coop-tabs > [data-active="true"] > button:last-child {
+  opacity: 1;
+}
+.coop-tabs > div > button:last-child svg {
+  width: 12px;
+  height: 12px;
+}
+.coop-tabs > [data-active="true"],
+.coop-tabs > [data-active="true"]:hover {
+  background: var(--bg-float-pill);
+  border-color: var(--border-hairline);
+  color: var(--text-primary);
+  font-weight: 500;
+  box-shadow: var(--od-shadow-float-pill);
+}
+.coop-tabs > button {
+  flex: none;
+  color: var(--text-muted);
+}
+.coop-nav {
+  flex: none;
+  height: 40px;
+  padding: 0 10px;
+  background: var(--bg-canvas);
+  border-bottom: 1px solid var(--border-hairline);
+}
+.coop-nav button {
+  color: var(--text-muted);
+}
+.coop-nav button:enabled:hover,
+.coop-error button:enabled:hover,
+.coop-zoom-controls button:enabled:hover {
+  background: var(--bg-track);
+  color: var(--text-primary);
+}
+.coop-nav button:enabled:active,
+.coop-error button:enabled:active,
+.coop-zoom-controls button:enabled:active {
+  background: var(--bg-track-hover);
+}
+.coop-nav button:disabled {
+  opacity: 0.45;
+}
+.coop-nav input {
+  flex: 1;
+  margin: 0 4px;
+  border-color: var(--border-hairline);
+  font-size: 13px;
+  font-variant-ligatures: none;
+}
+.coop-nav input:focus,
+.coop-zoom-controls button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+.coop-zoom-trigger > button {
+  display: inline-flex;
+  width: auto;
+  padding: 0 9px;
+  gap: 5px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.coop-zoom-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.coop-zoom-controls output {
+  min-width: 52px;
+  font-variant-numeric: tabular-nums;
+}
+.coop-zoom-controls button {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  min-width: 30px;
+  padding: 0 8px;
+  border-radius: 9999px;
+}
+.coop-zoom-controls button:disabled {
+  opacity: 0.45;
+}
+.coop-zoom-controls svg {
+  width: 15px;
+  height: 15px;
+}
+.coop-guest-tab webview {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  background: var(--bg-canvas);
+}
+
+/* Empty state */
+.coop-home {
+  margin: auto;
+  max-width: 560px;
+  padding: 48px 32px;
+  text-align: center;
+}
+.coop-home > svg {
+  width: 30px;
+  height: 30px;
+  margin: 0 auto 18px;
+  color: var(--emerald-accent);
+}
+.coop-home h1 {
+  margin-bottom: 14px;
+  font-family: var(--font-sans);
+  font-size: 28px;
+  font-weight: 600;
+  text-wrap: balance;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+.coop-home p {
+  margin: 0 auto 24px;
+  max-width: 400px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.coop-home > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 24px;
+}
+.coop-home button {
+  height: 38px;
+  padding: 0 18px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 9999px;
+  background: var(--bg-subcard);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  transition:
+    background-color 140ms var(--coop-ease),
+    border-color 140ms var(--coop-ease),
+    box-shadow 140ms var(--coop-ease),
+    color 140ms var(--coop-ease);
+}
+.coop-home button:hover {
+  background: var(--bg-track-hover);
+  border-color: var(--border-strong);
+}
+.coop-home button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.coop-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 4px 4px 0;
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--error-foreground) 22%, transparent);
+  border-radius: 12px;
+  background: var(--error-surface);
+  color: var(--error-foreground);
+  font-size: 12px;
+
+  @variant dark {
+    background: color-mix(in srgb, var(--error) 12%, var(--bg-canvas));
+    color: color-mix(in srgb, var(--error-foreground) 78%, var(--text-primary));
+  }
+}
+.coop-error button {
+  flex: none;
+  width: auto;
+  padding: 0 8px;
+  color: inherit;
+  font-weight: 500;
+  text-underline-offset: 2px;
+}
+.coop-error button:enabled:hover {
+  text-decoration: underline;
+}
+.coop-error span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .coop-rail {
+    width: 132px;
+    padding: 0 5px 5px;
+  }
+  .coop-rail header img {
+    display: none;
+  }
+  .coop-tabs {
+    padding-right: max(6px, var(--workspace-native-controls-inset));
+  }
+  .coop-site span {
+    display: none;
+  }
+}

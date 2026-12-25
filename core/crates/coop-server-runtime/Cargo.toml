@@ -1,0 +1,45 @@
+[package]
+name = "coop-server-runtime"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+coop-primitives.workspace = true
+coop-process-guard.workspace = true
+coop-contracts.workspace = true
+coop-sqlite.workspace = true
+coop-pty.workspace = true
+coop-sys-telemetry.workspace = true
+rusqlite.workspace = true
+coop-orchestrator.workspace = true
+coop-context-diet.workspace = true
+coop-sandbox.workspace = true
+coop-mcp.workspace = true
+coop-scm.workspace = true
+coop-vcs.workspace = true
+coop-provider-core.workspace = true
+coop-provider-codex.workspace = true
+coop-provider-claude.workspace = true
+coop-provider-cursor.workspace = true
+coop-provider-muse.workspace = true
+coop-provider-acp.workspace = true
+coop-provider-rpc-http.workspace = true
+tokio.workspace = true
+parking_lot.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hmac.workspace = true
+base64.workspace = true
+rand.workspace = true
+tracing.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

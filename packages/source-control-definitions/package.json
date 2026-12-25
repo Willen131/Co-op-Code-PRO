@@ -1,0 +1,24 @@
+{
+  "name": "@coop-code/source-control-definitions",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./registry": {
+      "types": "./src/registry.ts",
+      "import": "./src/registry.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "effect-tsgo tsrs --noEmit"
+  },
+  "dependencies": {
+    "@coop-code/source-control-azure-devops": "workspace:*",
+    "@coop-code/source-control-bitbucket": "workspace:*",
+    "@coop-code/source-control-core": "workspace:*",
+    "@coop-code/source-control-cursor-origin": "workspace:*",
+    "@coop-code/source-control-forgejo": "workspace:*",
+    "@coop-code/source-control-gitcafe": "workspace:*",
+    "@coop-code/source-control-github": "workspace:*",
+    "@coop-code/source-control-gitlab": "workspace:*"
+  }
+}

@@ -1,0 +1,16 @@
+[package]
+name = "coop-vcs"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tokio.workspace = true
+sha2.workspace = true
+base64.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

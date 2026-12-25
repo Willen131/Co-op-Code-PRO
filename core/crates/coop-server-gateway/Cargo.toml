@@ -1,0 +1,42 @@
+[package]
+name = "coop-server-gateway"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+coop-preview-protocol.workspace = true
+coop-primitives.workspace = true
+coop-contracts.workspace = true
+coop-sqlite.workspace = true
+coop-sys-telemetry.workspace = true
+coop-process-guard.workspace = true
+coop-ffi-speech.workspace = true
+coop-mcp.workspace = true
+coop-server-runtime.workspace = true
+coop-orchestrator.workspace = true
+coop-vcs.workspace = true
+coop-scm.workspace = true
+regex.workspace = true
+rusqlite.workspace = true
+axum = { workspace = true, features = ["multipart"] }
+tokio-tungstenite = "0.29"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+parking_lot.workspace = true
+hmac.workspace = true
+p256.workspace = true
+sha2.workspace = true
+base64.workspace = true
+rand.workspace = true
+reqwest.workspace = true
+ring = "0.17.14"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

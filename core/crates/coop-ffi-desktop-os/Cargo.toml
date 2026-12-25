@@ -1,0 +1,13 @@
+[package]
+name = "coop-ffi-desktop-os"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+base64.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
