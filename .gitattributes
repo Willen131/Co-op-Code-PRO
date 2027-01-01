@@ -1,0 +1,70 @@
+# Normalize text line endings to LF across platforms (required by oxfmt / Vite+).
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Generated lockfiles and router trees.
+pnpm-lock.yaml linguist-generated=true
+Cargo.lock linguist-generated=true
+**/routeTree.gen.ts linguist-generated=true
+**/_generated/** linguist-generated=true
+
+# Upstream inherited UI view layer, contract IR definitions, build/packaging/CI scripts, and vendor files.
+apps/web/** linguist-vendored=true
+packages/** linguist-vendored=true
+oxlint-plugin-coop/** linguist-vendored=true
+native/** linguist-vendored=true
+third-party-licenses/** linguist-vendored=true
+patches/** linguist-vendored=true
+packaging/** linguist-vendored=true
+scripts/** linguist-vendored=true
+.github/** linguist-vendored=true
+.devcontainer/** linguist-vendored=true
+.vscode/** linguist-vendored=true
+.vite-hooks/** linguist-vendored=true
+.pnpmfile.cjs linguist-vendored=true
+vite.config.ts linguist-vendored=true
+CMakeLists.txt linguist-vendored=true
+**/CMakeLists.txt linguist-vendored=true
+*.cmake linguist-vendored=true
+**/*.cmake linguist-vendored=true
+**/*.py linguist-vendored=true
+**/*.ps1 linguist-vendored=true
+**/*.sh linguist-vendored=true
+
+# Retain v0.2.0 native desktop bridge, underlay slot, preflight dialog, and signed CEF engine UI in stats.
+apps/web/src/browser/** linguist-vendored=false linguist-generated=false
+apps/web/src/components/DesktopPreflightDialog.tsx linguist-vendored=false linguist-generated=false
+apps/web/src/components/settings/BrowserEngineSection.tsx linguist-vendored=false linguist-generated=false
+
+# Keep inherited legacy Electron/chat-workspace wrappers and all test suites marked vendored.
+apps/web/src/browser/ElectronBrowserHost.tsx linguist-vendored=true
+apps/web/src/browser/ChatWorkspace.tsx linguist-vendored=true
+apps/web/src/browser/ServerBrowserSurface.tsx linguist-vendored=true
+apps/web/src/browser/chatWorkspace.css linguist-vendored=true
+*.test.ts linguist-vendored=true
+*.test.tsx linguist-vendored=true
+*.spec.ts linguist-vendored=true
+*.spec.tsx linguist-vendored=true
+**/*.test.ts linguist-vendored=true
+**/*.test.tsx linguist-vendored=true
+**/*.spec.ts linguist-vendored=true
+**/*.spec.tsx linguist-vendored=true
+**/__tests__/** linguist-vendored=true
+**/fixtures/** linguist-vendored=true
+**/testFixtures/** linguist-vendored=true
+
+# Core v0.2.0 Pure Rust (L0-L4) and C++20 static engines / standalone CEF OSR sidecar.
+core/**/*.rs linguist-vendored=false linguist-generated=false
+core/bins/coop-desktop/resources/*.rc linguist-language=C++ linguist-vendored=false linguist-generated=false
+native-cpp/**/*.cpp linguist-vendored=false linguist-generated=false
+native-cpp/**/*.h linguist-language=C++ linguist-vendored=false linguist-generated=false
+native-cpp/**/*.hpp linguist-language=C++ linguist-vendored=false linguist-generated=false
+native-cpp/**/*.inc linguist-language=C++ linguist-vendored=false linguist-generated=false
+extensions/embedded-browser-cef/**/*.cpp linguist-vendored=false linguist-generated=false
+extensions/embedded-browser-cef/**/*.h linguist-language=C++ linguist-vendored=false linguist-generated=false
+extensions/embedded-browser-cef/**/*.hpp linguist-language=C++ linguist-vendored=false linguist-generated=false
+
+# Packaging helpers and native headers.
+packaging/windows/*.ps1 linguist-vendored=true
+packaging/windows/*.py linguist-vendored=true

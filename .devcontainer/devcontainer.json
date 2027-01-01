@@ -1,0 +1,65 @@
+// Dev container for Co-op Code. Mirrors CI (ubuntu-24.04, Node 26, Rust stable)
+// and the canonical setup in docs/operations/development.md: global `vp`, `vp i`.
+// Contributor doc: docs/internals/devcontainer.md
+{
+  "name": "Co-op Code",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    // Node runs Vite and the development launcher.
+    "ghcr.io/devcontainers/features/node:2": {
+      "version": "26"
+    },
+    // The server and desktop host use Rust edition 2024.
+    "ghcr.io/devcontainers/features/rust:1": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "hostRequirements": {
+    "cpus": 4,
+    "memory": "8gb",
+    "storage": "32gb"
+  },
+  "containerEnv": {
+    // Keep all runtime state inside the (gitignored) workspace .coop-code, matching
+    // the worktree default. An explicit --home-dir still wins.
+    "COOP_CODE_HOME": "${containerWorkspaceFolder}/.coop-code"
+  },
+  "mounts": [
+    // vp keeps the pnpm content-addressable store and metadata cache under
+    // ~/.cache/pnpm (verified: the v11 store dir lives there); mounting a
+    // volume there lets installs survive container rebuilds.
+    "source=coop-pnpm-store,target=/home/vscode/.cache/pnpm,type=volume",
+    // Root node_modules holds the whole pnpm virtual store (.pnpm), so one
+    // volume keeps the heavy tree off the slow macOS/Windows bind mount.
+    // Scoped by devcontainerId so parallel checkouts do not share it.
+    // Codespaces note: prebuild snapshots exclude volumes; drop these mounts
+    // if prebuilt codespaces become the primary workflow.
+    "source=coop-node-modules-${devcontainerId},target=${containerWorkspaceFolder}/node_modules,type=volume"
+  ],
+  "onCreateCommand": "bash .devcontainer/on-create.sh",
+  "updateContentCommand": "bash .devcontainer/update-content.sh",
+  "forwardPorts": [5733, 3773],
+  "portsAttributes": {
+    "5733": {
+      "label": "coop web (open via the pairing URL, not the bare origin)",
+      "onAutoForward": "notify"
+    },
+    "3773": {
+      "label": "coop-code server",
+      "onAutoForward": "silent"
+    }
+  },
+  "customizations": {
+    "codespaces": {
+      "openFiles": ["docs/internals/devcontainer.md"]
+    },
+    "vscode": {
+      "extensions": ["oxc.oxc-vscode", "rust-lang.rust-analyzer"],
+      "settings": {
+        "files.watcherExclude": {
+          "**/.coop-code/**": true
+        }
+      }
+    }
+  },
+  "remoteUser": "vscode"
+}

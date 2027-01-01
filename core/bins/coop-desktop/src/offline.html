@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'nonce-__NONCE__'; style-src 'nonce-__NONCE__'; base-uri 'none'; form-action 'none'; frame-src 'none'; connect-src 'none'; object-src 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Co-op Code</title>
+    <style nonce="__NONCE__">
+      :root {
+        color-scheme: light dark;
+        --bg: #f6f7f9;
+        --card: #fff;
+        --ink: #191e27;
+        --dim: #515d70;
+        --line: #d9dfe7;
+        --blue: #2158c2;
+        --warn: #ab411b;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #15171b;
+          --card: #1d2128;
+          --ink: #f5f6f9;
+          --dim: #adb8c9;
+          --line: #393f49;
+          --blue: #98bbff;
+          --warn: #ffaa83;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          14px/1.55 "Segoe UI",
+          "Microsoft YaHei",
+          sans-serif;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        position: sticky;
+        top: 0;
+        background: var(--bg);
+        padding-left: 18px;
+        height: 38px;
+        -webkit-app-region: drag;
+        user-select: none;
+        font-weight: 600;
+      }
+      header span {
+        font-weight: 400;
+        color: var(--dim);
+        font-size: 12px;
+      }
+      main {
+        width: min(640px, 90%);
+        margin: clamp(14px, 6vh, 52px) auto 24px;
+      }
+      h1 {
+        font-size: clamp(21px, 4vw, 30px);
+        line-height: 1.2;
+        letter-spacing: -0.025em;
+        margin: 0 0 10px;
+      }
+      p {
+        color: var(--dim);
+        margin: 0 0 18px;
+        overflow-wrap: anywhere;
+      }
+      button {
+        font: inherit;
+        font-weight: 600;
+        color: var(--ink);
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        padding: 9px 16px;
+        cursor: pointer;
+        -webkit-app-region: no-drag;
+      }
+      button:enabled:hover {
+        border-color: var(--blue);
+      }
+      button:focus-visible {
+        outline: 3px solid var(--blue);
+        outline-offset: 2px;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      #close {
+        font-size: 20px;
+        margin-left: auto;
+        background: transparent;
+        border: 0;
+        width: 46px;
+        height: 38px;
+        padding: 0;
+        border-radius: 0;
+      }
+      #close:enabled:hover {
+        background: #bb2b22;
+        color: white;
+      }
+      #retry {
+        background: #2158c2;
+        color: white;
+        border-color: transparent;
+      }
+      #retry:enabled:hover {
+        background: #1647a3;
+      }
+      nav {
+        display: flex;
+        gap: 9px;
+        flex-wrap: wrap;
+      }
+      section {
+        background: var(--card);
+        border: 1px solid var(--line);
+        padding: 18px 20px;
+        border-radius: 11px;
+        margin-top: 22px;
+      }
+      h2 {
+        font-size: 16px;
+        margin: 0 0 5px;
+      }
+      section p {
+        font-size: 13px;
+        margin-bottom: 12px;
+      }
+      #restore {
+        color: var(--warn);
+        font-size: 13px;
+      }
+      #status {
+        margin: 12px 0;
+        font-weight: 500;
+      }
+      pre {
+        padding: 14px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        border-radius: 8px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        max-height: 32vh;
+        overflow: auto;
+        font:
+          13px/1.6 Consolas,
+          monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      Co-op Code <span id="mode">Offline recovery</span
+      ><button id="close" disabled aria-label="Close">×</button>
+    </header>
+    <main>
+      <h1 id="title">The local server couldn't start</h1>
+      <p id="reason"></p>
+      <nav>
+        <button disabled id="retry">Retry startup</button>
+        <button disabled id="logs" aria-controls="output" aria-expanded="false">
+          View redacted log
+        </button>
+        <button disabled id="folder">Open data folder</button>
+      </nav>
+      <pre hidden id="output" tabindex="0"></pre>
+      <section>
+        <h2 id="heading">Restore the pre-upgrade backup</h2>
+        <p id="warning">
+          Use this if an upgrade failed. Restoring replaces the database and discards changes made
+          after the backup.
+        </p>
+        <button disabled id="restore">Restore backup…</button>
+      </section>
+      <p id="status" role="status"></p>
+    </main>
+    <script nonce="__NONCE__">
+      (() => {
+        "use strict";
+        if (window !== top || location.href !== "__URL__" || !window.chrome?.webview) return;
+        const webview = window.chrome.webview;
+        const $ = (id) => document.getElementById(id);
+        const translations = {
+          en: {
+            close: "Close",
+            hide: "Hide log",
+            status: {
+              busy: "Restoring the database…",
+              cancelled: "Restore cancelled.",
+              restored: "Backup restored. Retry startup when ready.",
+              restoreFailed:
+                "Restore failed. Close other instances and check the backup and free space.",
+              opened: "Opened the data folder.",
+              openFailed: "Could not open the local data folder.",
+            },
+          },
+          "zh-CN": {
+            close: "关闭",
+            hide: "收起日志",
+            page: {
+              mode: "离线自救",
+              title: "本地服务启动失败",
+              retry: "重试启动",
+              logs: "查看脱敏日志",
+              folder: "打开数据目录",
+              heading: "恢复升级前的备份",
+              restore: "恢复备份…",
+              warning: "如果升级失败，可以用升级前的备份替换当前数据库。备份之后的更改将丢失。",
+            },
+            reason: {
+              missing: "安装目录缺少 coop-server.exe。请检查安装文件后重试。",
+              supervisor: "无法初始化本地服务管理器。请查看脱敏日志后重试。",
+              failed: "请查看本次启动的脱敏日志，检查数据目录后重试。",
+            },
+            status: {
+              busy: "正在恢复数据库…",
+              cancelled: "已取消恢复。",
+              restored: "备份已恢复，可以重试启动。",
+              restoreFailed: "恢复失败。请关闭其他实例，检查备份和磁盘可用空间。",
+              opened: "已打开数据目录。",
+              openFailed: "无法打开本地数据目录。",
+            },
+          },
+          de: {
+            close: "Schließen",
+            hide: "Protokoll ausblenden",
+            page: {
+              mode: "Offlinewiederherstellung",
+              title: "Der lokale Server konnte nicht starten",
+              retry: "Erneut starten",
+              logs: "Bereinigtes Protokoll anzeigen",
+              folder: "Datenordner öffnen",
+              heading: "Sicherung vor dem Upgrade wiederherstellen",
+              restore: "Sicherung wiederherstellen…",
+              warning:
+                "Wenn das Upgrade fehlgeschlagen ist, können Sie die Datenbank durch die Sicherung ersetzen. Alle Änderungen seit der Sicherung gehen verloren.",
+            },
+            reason: {
+              missing: "Im Installationsordner fehlt coop-server.exe. Prüfen Sie die Installation.",
+              supervisor:
+                "Der lokale Servermanager konnte nicht initialisiert werden. Prüfen Sie das bereinigte Protokoll.",
+              failed:
+                "Prüfen Sie das bereinigte Protokoll und den Datenordner und versuchen Sie es erneut.",
+            },
+            status: {
+              busy: "Datenbank wird wiederhergestellt…",
+              cancelled: "Wiederherstellung abgebrochen.",
+              restored: "Sicherung wiederhergestellt. Sie können den Start erneut versuchen.",
+              restoreFailed:
+                "Wiederherstellung fehlgeschlagen. Schließen Sie andere Instanzen und prüfen Sie die Sicherung und den freien Speicherplatz.",
+              opened: "Datenordner geöffnet.",
+              openFailed: "Der lokale Datenordner konnte nicht geöffnet werden.",
+            },
+          },
+          es: {
+            close: "Cerrar",
+            hide: "Ocultar registro",
+            page: {
+              mode: "Recuperación sin conexión",
+              title: "No se pudo iniciar el servidor local",
+              retry: "Reintentar inicio",
+              logs: "Ver registro sin datos sensibles",
+              folder: "Abrir carpeta de datos",
+              heading: "Restaurar la copia anterior a la actualización",
+              restore: "Restaurar copia…",
+              warning:
+                "Si falló la actualización, puedes reemplazar la base de datos con la copia de seguridad. Se perderán todos los cambios posteriores a la copia.",
+            },
+            reason: {
+              missing:
+                "Falta coop-server.exe en la carpeta de instalación. Comprueba la instalación.",
+              supervisor:
+                "No se pudo inicializar el gestor del servidor local. Revisa el registro sin datos sensibles.",
+              failed:
+                "Revisa el registro sin datos sensibles y la carpeta de datos antes de volver a intentarlo.",
+            },
+            status: {
+              busy: "Restaurando la base de datos…",
+              cancelled: "Restauración cancelada.",
+              restored: "Copia restaurada. Puedes volver a intentar el inicio.",
+              restoreFailed:
+                "No se pudo restaurar la copia. Cierra las demás instancias y comprueba la copia y el espacio libre.",
+              opened: "Se abrió la carpeta de datos.",
+              openFailed: "No se pudo abrir la carpeta de datos local.",
+            },
+          },
+          fr: {
+            close: "Fermer",
+            hide: "Masquer le journal",
+            page: {
+              mode: "Récupération hors ligne",
+              title: "Impossible de démarrer le serveur local",
+              retry: "Relancer le démarrage",
+              logs: "Afficher le journal expurgé",
+              folder: "Ouvrir le dossier des données",
+              heading: "Restaurer la sauvegarde antérieure à la mise à jour",
+              restore: "Restaurer la sauvegarde…",
+              warning:
+                "Si la mise à jour a échoué, vous pouvez remplacer la base de données par la sauvegarde. Toutes les modifications effectuées depuis la sauvegarde seront perdues.",
+            },
+            reason: {
+              missing:
+                "Le fichier coop-server.exe est absent du dossier d’installation. Vérifiez l’installation.",
+              supervisor:
+                "Impossible d’initialiser le gestionnaire du serveur local. Consultez le journal expurgé.",
+              failed: "Vérifiez le journal expurgé et le dossier des données avant de réessayer.",
+            },
+            status: {
+              busy: "Restauration de la base de données…",
+              cancelled: "Restauration annulée.",
+              restored: "Sauvegarde restaurée. Vous pouvez relancer le démarrage.",
+              restoreFailed:
+                "Échec de la restauration. Fermez les autres instances et vérifiez la sauvegarde et l’espace disponible.",
+              opened: "Dossier des données ouvert.",
+              openFailed: "Impossible d’ouvrir le dossier local des données.",
+            },
+          },
+          ja: {
+            close: "閉じる",
+            hide: "ログを非表示",
+            page: {
+              mode: "オフライン復旧",
+              title: "ローカルサーバーを起動できませんでした",
+              retry: "起動を再試行",
+              logs: "機密情報を除いたログを表示",
+              folder: "データフォルダーを開く",
+              heading: "アップグレード前のバックアップを復元",
+              restore: "バックアップを復元…",
+              warning:
+                "アップグレードに失敗した場合は、バックアップでデータベースを置き換えられます。バックアップ以降の変更はすべて失われます。",
+            },
+            reason: {
+              missing:
+                "インストール先に coop-server.exe がありません。インストール内容を確認してください。",
+              supervisor:
+                "ローカルサーバーの管理機能を初期化できませんでした。機密情報を除いたログを確認してください。",
+              failed: "機密情報を除いたログとデータフォルダーを確認し、もう一度お試しください。",
+            },
+            status: {
+              busy: "データベースを復元中…",
+              cancelled: "復元をキャンセルしました。",
+              restored: "バックアップを復元しました。起動を再試行できます。",
+              restoreFailed:
+                "復元できませんでした。他のインスタンスを閉じ、バックアップとディスクの空き容量を確認してください。",
+              opened: "データフォルダーを開きました。",
+              openFailed: "ローカルデータフォルダーを開けませんでした。",
+            },
+          },
+          ko: {
+            close: "닫기",
+            hide: "로그 숨기기",
+            page: {
+              mode: "오프라인 복구",
+              title: "로컬 서버를 시작할 수 없습니다",
+              retry: "다시 시작",
+              logs: "민감한 정보를 가린 로그 보기",
+              folder: "데이터 폴더 열기",
+              heading: "업그레이드 전 백업 복원",
+              restore: "백업 복원…",
+              warning:
+                "업그레이드에 실패한 경우 백업으로 데이터베이스를 교체할 수 있습니다. 백업 이후 변경한 내용은 모두 사라집니다.",
+            },
+            reason: {
+              missing: "설치 폴더에 coop-server.exe가 없습니다. 설치 파일을 확인하세요.",
+              supervisor:
+                "로컬 서버 관리자를 초기화할 수 없습니다. 민감한 정보를 가린 로그를 확인하세요.",
+              failed: "민감한 정보를 가린 로그와 데이터 폴더를 확인한 후 다시 시도하세요.",
+            },
+            status: {
+              busy: "데이터베이스 복원 중…",
+              cancelled: "복원을 취소했습니다.",
+              restored: "백업을 복원했습니다. 다시 시작할 수 있습니다.",
+              restoreFailed:
+                "복원에 실패했습니다. 다른 인스턴스를 닫고 백업과 디스크 여유 공간을 확인하세요.",
+              opened: "데이터 폴더를 열었습니다.",
+              openFailed: "로컬 데이터 폴더를 열 수 없습니다.",
+            },
+          },
+          "pt-BR": {
+            close: "Fechar",
+            hide: "Ocultar log",
+            page: {
+              mode: "Recuperação offline",
+              title: "Não foi possível iniciar o servidor local",
+              retry: "Tentar iniciar novamente",
+              logs: "Ver log sem dados confidenciais",
+              folder: "Abrir pasta de dados",
+              heading: "Restaurar o backup anterior à atualização",
+              restore: "Restaurar backup…",
+              warning:
+                "Se a atualização falhou, você pode substituir o banco de dados pelo backup. Todas as alterações feitas após o backup serão perdidas.",
+            },
+            reason: {
+              missing:
+                "O arquivo coop-server.exe não está na pasta de instalação. Verifique a instalação.",
+              supervisor:
+                "Não foi possível inicializar o gerenciador do servidor local. Confira o log sem dados confidenciais.",
+              failed:
+                "Confira o log sem dados confidenciais e a pasta de dados antes de tentar novamente.",
+            },
+            status: {
+              busy: "Restaurando o banco de dados…",
+              cancelled: "Restauração cancelada.",
+              restored: "Backup restaurado. Você pode tentar iniciar novamente.",
+              restoreFailed:
+                "Falha na restauração. Feche as outras instâncias e confira o backup e o espaço livre em disco.",
+              opened: "Pasta de dados aberta.",
+              openFailed: "Não foi possível abrir a pasta de dados local.",
+            },
+          },
+          ru: {
+            close: "Закрыть",
+            hide: "Скрыть журнал",
+            page: {
+              mode: "Автономное восстановление",
+              title: "Не удалось запустить локальный сервер",
+              retry: "Повторить запуск",
+              logs: "Журнал без личных данных",
+              folder: "Открыть папку данных",
+              heading: "Восстановить копию, созданную перед обновлением",
+              restore: "Восстановить копию…",
+              warning:
+                "Если обновление не удалось, можно заменить базу данных резервной копией. Все изменения после создания копии будут потеряны.",
+            },
+            reason: {
+              missing: "В папке установки нет файла coop-server.exe. Проверьте установку.",
+              supervisor:
+                "Не удалось инициализировать диспетчер локального сервера. Просмотрите журнал без личных данных.",
+              failed: "Проверьте журнал без личных данных и папку данных, затем повторите попытку.",
+            },
+            status: {
+              busy: "Восстановление базы данных…",
+              cancelled: "Восстановление отменено.",
+              restored: "Копия восстановлена. Можно повторить запуск.",
+              restoreFailed:
+                "Не удалось восстановить копию. Закройте другие экземпляры приложения, проверьте резервную копию и свободное место на диске.",
+              opened: "Папка данных открыта.",
+              openFailed: "Не удалось открыть локальную папку данных.",
+            },
+          },
+          sv: {
+            close: "Stäng",
+            hide: "Dölj loggen",
+            page: {
+              mode: "Återställning offline",
+              title: "Det gick inte att starta den lokala servern",
+              retry: "Försök starta igen",
+              logs: "Visa logg utan känsliga uppgifter",
+              folder: "Öppna datamappen",
+              heading: "Återställ säkerhetskopian från före uppgraderingen",
+              restore: "Återställ säkerhetskopia…",
+              warning:
+                "Om uppgraderingen misslyckades kan du ersätta databasen med säkerhetskopian. Alla ändringar som gjorts sedan kopian skapades går förlorade.",
+            },
+            reason: {
+              missing:
+                "Filen coop-server.exe saknas i installationsmappen. Kontrollera installationen.",
+              supervisor:
+                "Det gick inte att initiera hanteraren för den lokala servern. Se loggen utan känsliga uppgifter.",
+              failed: "Kontrollera loggen utan känsliga uppgifter och datamappen och försök igen.",
+            },
+            status: {
+              busy: "Återställer databasen…",
+              cancelled: "Återställningen avbröts.",
+              restored: "Säkerhetskopian har återställts. Du kan försöka starta igen.",
+              restoreFailed:
+                "Återställningen misslyckades. Stäng andra instanser och kontrollera säkerhetskopian och ledigt diskutrymme.",
+              opened: "Datamappen har öppnats.",
+              openFailed: "Det gick inte att öppna den lokala datamappen.",
+            },
+          },
+        };
+        const language =
+          (navigator.languages?.length ? navigator.languages : [navigator.language])
+            .map((tag) => tag.toLowerCase().split("-")[0])
+            .map((base) => (base === "zh" ? "zh-CN" : base === "pt" ? "pt-BR" : base))
+            .find((tag) => Object.hasOwn(translations, tag)) ?? "en";
+        const copy = translations[language];
+        document.documentElement.lang = language;
+        for (const [id, value] of Object.entries(copy.page ?? {})) $(id).textContent = value;
+        $("close").setAttribute("aria-label", copy.close);
+        const showLogs = $("logs").textContent;
+        const labels = copy.status;
+        function startupReason(summary) {
+          if (!copy.reason) return summary;
+          switch (summary) {
+            case "Bundled coop-server executable was not found next to coop-desktop.exe.":
+              return copy.reason.missing;
+            case "Failed to initialize local server supervisor.":
+              return copy.reason.supervisor;
+            default:
+              return copy.reason.failed;
+          }
+        }
+        for (const type of ["dragover", "drop", "contextmenu"]) {
+          window.addEventListener(type, (event) => event.preventDefault(), true);
+        }
+        window.navigation?.addEventListener("navigate", (event) => event.preventDefault());
+        const send = (action) => webview.postMessage({ key: "__SESSION__", action });
+        let restored = false;
+        function disable(busy) {
+          for (const button of document.querySelectorAll("button")) {
+            button.disabled = busy || (restored && button.id === "restore");
+          }
+        }
+        for (const button of document.querySelectorAll("button")) {
+          button.addEventListener("click", (event) => {
+            if (!event.isTrusted || button.disabled) return;
+            if (button.id === "logs" && !$("output").hidden) {
+              $("output").hidden = true;
+              button.setAttribute("aria-expanded", "false");
+              button.textContent = showLogs;
+              return;
+            }
+            disable(true);
+            send(button.id);
+          });
+        }
+        webview.addEventListener("message", ({ data }) => {
+          if (typeof data?.rescue !== "string") return;
+          const status = data.rescue;
+          if (status === "ready") {
+            $("reason").textContent = startupReason(data.text);
+          } else if (status === "logs") {
+            $("output").textContent = data.text;
+            $("output").hidden = false;
+            $("logs").setAttribute("aria-expanded", "true");
+            $("logs").textContent = copy.hide;
+          } else if (Object.hasOwn(labels, status)) {
+            $("status").textContent = labels[status];
+            if (status === "restored") restored = true;
+          } else return;
+          disable(status === "busy");
+        });
+        send("ready");
+      })();
+    </script>
+  </body>
+</html>

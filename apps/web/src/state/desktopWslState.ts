@@ -1,0 +1,73 @@
+import { revalidateOnMount } from "@coop-code/client-runtime/state/runtime";
+import type { DesktopBridge, DesktopWslState } from "@coop-code/contracts";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import { Atom } from "effect/reactivity";
+
+import { msg } from "gt-react";
+
+import { m } from "../i18n/messages";
+
+type DesktopWslStateBridge = Pick<DesktopBridge, "getWslState">;
+
+class DesktopWslStateUnavailableError extends Schema.TaggedError<DesktopWslStateUnavailableError>()(
+  "DesktopWslStateUnavailableError",
+  {},
+) {
+  override get message(): string {
+    return m(msg("Desktop WSL state is unavailable."));
+  }
+}
+
+class DesktopWslStateLoadError extends Schema.TaggedError<DesktopWslStateLoadError>()(
+  "DesktopWslStateLoadError",
+  { cause: Schema.Defect() },
+) {
+  override get message(): string {
+    return m(msg("Failed to load WSL state."));
+  }
+}
+
+function getDesktopWslStateBridge(): DesktopWslStateBridge | undefined {
+  return typeof window === "undefined" ? undefined : window.desktopBridge;
+}
+
+function createDesktopWslStateAtom(getBridge: () => DesktopWslStateBridge | undefined) {
+  const loadDesktopWslState = Effect.fn("loadDesktopWslState")(function* () {
+    const bridge = getBridge();
+    if (!bridge) {
+      return yield* new DesktopWslStateUnavailableError();
+    }
+    return yield* Effect.tryPromise({
+      try: (): Promise<DesktopWslState> => bridge.getWslState(),
+      catch: (cause) => new DesktopWslStateLoadError({ cause }),
+    });
+  });
+
+  return Atom.make(loadDesktopWslState()).pipe(
+    Atom.keepAlive,
+    Atom.withLabel("desktop:wsl-state:load"),
+  );
+}
+
+const desktopWslStateCache = createDesktopWslStateAtom(getDesktopWslStateBridge);
+
+export const desktopWslAccessStateAtom = desktopWslStateCache.pipe(revalidateOnMount(0));
+
+type WslEnableBridge = Pick<DesktopBridge, "setWslBackendEnabled" | "setWslDistro" | "setWslOnly">;
+
+export async function applyWslEnableSelection(input: {
+  readonly bridge: WslEnableBridge;
+  readonly mode: "both" | "wsl-only";
+  readonly nextDistro: string | null;
+  readonly persistedDistro: string | null;
+}): Promise<DesktopWslState> {
+  const { bridge, mode, nextDistro, persistedDistro } = input;
+
+  // Stage preferences before enabling; only the final call should relaunch WSL with the complete selection.
+  await bridge.setWslOnly(mode === "wsl-only");
+  if (persistedDistro !== nextDistro) {
+    await bridge.setWslDistro(nextDistro);
+  }
+  return await bridge.setWslBackendEnabled(true);
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@coop-code/scripts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "effect-tsgo tsrs --noEmit",
+    "scenarios": "E2E_TELEMETRY_DISABLED=1 e2e run",
+    "test": "vp test run --config ../vite.config.ts --dir ."
+  },
+  "dependencies": {
+    "@coop-code/shared": "workspace:*",
+    "@effect/platform-node": "catalog:",
+    "e2e": "0.23.0",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "esbuild": "0.28.2",
+    "typescript-legacy": "npm:typescript@~6.0.3",
+    "vite-plus": "catalog:"
+  }
+}

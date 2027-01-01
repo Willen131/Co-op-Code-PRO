@@ -1,0 +1,289 @@
+import { thrownErrorMessage } from "@coop-code/client-runtime/errors";
+import {
+  formatFilePathForClipboard,
+  type MediaActionId,
+} from "@coop-code/client-runtime/media-actions";
+import {
+  mediaReferenceFileName,
+  type MediaReference,
+} from "@coop-code/client-runtime/media-reference";
+import {
+  isMobileSharedAssetResource,
+  resolveAssetUrl,
+} from "@coop-code/client-runtime/state/assets";
+import { settlePromise, squashAtomCommandFailure } from "@coop-code/client-runtime/state/runtime";
+import {
+  AuthFilesystemReadScope,
+  type AssetResource,
+  type ContextMenuItem,
+  type EnvironmentId,
+} from "@coop-code/contracts";
+import { AsyncResult } from "effect/reactivity";
+import { msg } from "gt-react";
+import { useRef, useState, type ReactElement } from "react";
+
+import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
+import { readLocalApi } from "../../localApi";
+import { assetEnvironment } from "../../state/assets";
+import {
+  readEnvironmentScope,
+  readPreparedConnection,
+  useEnvironmentScope,
+} from "../../state/session";
+import { m } from "../../i18n/messages";
+import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
+import { stackedThreadToast, toastManager } from "../ui/toast";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { downloadMedia, readMediaPng } from "./mediaContent";
+
+export interface MediaActionSource {
+  readonly kind: "image" | "video";
+  readonly name: string;
+  readonly src: string | null;
+  readonly reference?: MediaReference;
+  readonly asset?: { readonly environmentId: EnvironmentId; readonly resource: AssetResource };
+  readonly onOpenFile?: () => void;
+}
+
+function mediaFileName(source: MediaActionSource): string {
+  return (
+    (source.reference && mediaReferenceFileName(source.reference)) || source.name || source.kind
+  );
+}
+
+export function useMediaActions(source: MediaActionSource) {
+  const hostEnvironmentId =
+    source.asset && isMobileSharedAssetResource(source.asset.resource)
+      ? source.asset.environmentId
+      : null;
+  const canReadFiles = useEnvironmentScope(hostEnvironmentId, AuthFilesystemReadScope);
+  const canReadMedia = hostEnvironmentId === null || canReadFiles;
+  const assertCanReadMedia = () => {
+    if (
+      hostEnvironmentId !== null &&
+      !readEnvironmentScope(hostEnvironmentId, AuthFilesystemReadScope)
+    ) {
+      throw new Error(m(msg("This connection cannot read host files.")));
+    }
+  };
+  const createAssetUrl = useAtomQueryRunner(assetEnvironment.createUrl, {
+    reportFailure: false,
+    refresh: true,
+  });
+  const actionUrl = async () => {
+    assertCanReadMedia();
+    if (!source.asset) {
+      if (!source.src) {
+        throw new Error(m(msg("This media is unavailable. Try reopening the preview.")));
+      }
+      return source.src;
+    }
+    const { environmentId, resource } = source.asset;
+    const connection = readPreparedConnection(environmentId);
+    if (!connection) throw new Error(m(msg("Reconnect to this environment and try again.")));
+    const result = await createAssetUrl({ environmentId, input: { resource } });
+    if (result._tag === "Failure") throw squashAtomCommandFailure(result);
+    assertCanReadMedia();
+    const url = resolveAssetUrl(connection.httpBaseUrl, result.value.relativeUrl);
+    if (!url) throw new Error(m(msg("The environment returned an invalid media URL.")));
+    return url;
+  };
+  const save = async () => {
+    await downloadMedia(await actionUrl(), mediaFileName(source));
+  };
+  const copyImage = async () => {
+    assertCanReadMedia();
+    if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
+      throw new Error(
+        m(msg("Image copying is unavailable. Use a secure browser connection or save the image.")),
+      );
+    }
+    // Start the clipboard write in the user gesture; fetching/decoding may finish later.
+    await navigator.clipboard.write([
+      new ClipboardItem({ "image/png": actionUrl().then(readMediaPng) }),
+    ]);
+  };
+  return { save, copyImage, canReadMedia, assertCanReadMedia };
+}
+
+function showMediaActionFailure(
+  error: unknown,
+  title: string,
+  progressToast?: ReturnType<typeof toastManager.add>,
+) {
+  const toast = stackedThreadToast({
+    type: "error",
+    title,
+    description: thrownErrorMessage(error, m) ?? m(msg("The media action failed.")),
+  });
+  if (progressToast) toastManager.update(progressToast, toast);
+  else toastManager.add(toast);
+}
+
+export function MediaActions({
+  source,
+  children,
+  showTooltip = true,
+}: {
+  source: MediaActionSource;
+  children: ReactElement;
+  showTooltip?: boolean;
+}) {
+  const { save, copyImage, canReadMedia, assertCanReadMedia } = useMediaActions(source);
+  const [tooltipOpen, setTooltipOpen] = useState(false);
+  const menuOpen = useRef(false);
+  const reference = source.reference;
+  const tooltip = reference?.kind === "file" ? reference.path : (reference?.url ?? source.name);
+
+  const showMenu = async (position: { x: number; y: number }) => {
+    const api = readLocalApi();
+    if (!api || menuOpen.current) return;
+    menuOpen.current = true;
+    setTooltipOpen(false);
+    const performMenuAction = async () => {
+      const isImage = source.kind === "image";
+      const unavailable = !canReadMedia || (source.src === null && source.asset === undefined);
+      const canCopyImage =
+        typeof navigator !== "undefined" &&
+        Boolean(navigator.clipboard?.write) &&
+        typeof ClipboardItem !== "undefined";
+      const items: ContextMenuItem<MediaActionId>[] = [];
+      if (reference?.kind === "file") {
+        items.push({ id: "copy-full-path", label: m(msg("Copy full path")) });
+        if (reference.relativePath)
+          items.push({ id: "copy-relative-path", label: m(msg("Copy relative path")) });
+      } else if (reference?.kind === "url") {
+        items.push({ id: "copy-url", label: m(msg("Copy URL")) });
+      }
+      if (source.onOpenFile)
+        items.push({
+          id: "open-file",
+          label: m(msg("Open in file viewer")),
+          disabled: !canReadMedia,
+        });
+      items.push({
+        id: "save",
+        label: isImage ? m(msg("Save image")) : m(msg("Save video")),
+        disabled: unavailable,
+      });
+      if (source.kind === "image") {
+        items.push({
+          id: "copy-image",
+          label: m(msg("Copy image")),
+          disabled: unavailable || !canCopyImage,
+        });
+      }
+
+      const menuResult = await settlePromise(() => api.contextMenu.show(items, position));
+      if (AsyncResult.isFailure(menuResult)) {
+        showMediaActionFailure(
+          squashAtomCommandFailure(menuResult),
+          m(msg("Could not open media menu")),
+        );
+        return;
+      }
+      const action = menuResult.value;
+      if (!action) return;
+      const failureTitle =
+        action === "copy-full-path"
+          ? m(msg("Could not copy full path"))
+          : action === "copy-relative-path"
+            ? m(msg("Could not copy relative path"))
+            : action === "copy-url"
+              ? m(msg("Could not copy url"))
+              : action === "open-file"
+                ? m(msg("Could not open in file viewer"))
+                : action === "save"
+                  ? isImage
+                    ? m(msg("Could not save image"))
+                    : m(msg("Could not save video"))
+                  : action === "copy-image"
+                    ? m(msg("Could not copy image"))
+                    : m(msg("Could not complete media action"));
+      const progressToast =
+        action === "save" || action === "copy-image"
+          ? toastManager.add({
+              type: "loading",
+              title:
+                action === "save"
+                  ? isImage
+                    ? m(msg("Preparing image download…"))
+                    : m(msg("Preparing video download…"))
+                  : m(msg("Copying image…")),
+            })
+          : undefined;
+      const result = await settlePromise(async () => {
+        const text =
+          action === "copy-full-path" && reference?.kind === "file"
+            ? reference.path
+            : action === "copy-relative-path" && reference?.kind === "file"
+              ? reference.relativePath
+              : action === "copy-url" && reference?.kind === "url"
+                ? reference.url
+                : undefined;
+        if (text !== undefined) {
+          const clipboardText =
+            reference?.kind === "file" ? formatFilePathForClipboard(text, reference.path) : text;
+          await writeTextToClipboard(
+            clipboardText,
+            reference?.kind === "file"
+              ? {
+                  target: "file path",
+                  unavailableMessage: msg("Clipboard API is unavailable while copying file path."),
+                  failureMessage: msg("Failed to copy file path to the clipboard."),
+                }
+              : {
+                  target: "URL",
+                  unavailableMessage: msg("Clipboard API is unavailable while copying URL."),
+                  failureMessage: msg("Failed to copy URL to the clipboard."),
+                },
+          );
+        } else if (action === "open-file") {
+          assertCanReadMedia();
+          source.onOpenFile?.();
+        } else if (action === "save" || action === "copy-image") {
+          await (action === "save" ? save() : copyImage());
+          if (progressToast) toastManager.close(progressToast);
+        }
+      });
+      if (AsyncResult.isFailure(result)) {
+        showMediaActionFailure(squashAtomCommandFailure(result), failureTitle, progressToast);
+      }
+    };
+    await performMenuAction().finally(() => {
+      menuOpen.current = false;
+    });
+  };
+
+  return (
+    <Tooltip disabled={!showTooltip} open={tooltipOpen} onOpenChange={setTooltipOpen}>
+      <TooltipTrigger
+        render={children}
+        tabIndex={0}
+        onContextMenu={(event) => {
+          if (event.defaultPrevented) return;
+          event.preventDefault();
+          event.stopPropagation();
+          const bounds = event.currentTarget.getBoundingClientRect();
+          void showMenu(
+            event.clientX === 0 && event.clientY === 0
+              ? { x: bounds.left, y: bounds.bottom }
+              : { x: event.clientX, y: event.clientY },
+          );
+        }}
+        onKeyDown={(event) => {
+          if (
+            event.defaultPrevented ||
+            !(event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))
+          )
+            return;
+          event.preventDefault();
+          event.stopPropagation();
+          const bounds = event.currentTarget.getBoundingClientRect();
+          void showMenu({ x: bounds.left, y: bounds.bottom });
+        }}
+      />
+      <TooltipPopup variant="code">{tooltip}</TooltipPopup>
+    </Tooltip>
+  );
+}

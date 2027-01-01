@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 60 60">
+  <title>Coop Code</title>
+  <rect width="60" height="60" rx="11.4" fill="#0E131B"/>
+  <path fill="#01FCC7" d="M22.1 16.35H26.5L28.15 18V21.8H23.7L15.5 30L24 38.5L34.25 28.25H36.5V32.75L25.6 43.65H21.5L9.25 31.4V28.6L21.5 16.35Z"/>
+  <path fill="#FFF8E8" transform="rotate(180 30 30)" d="M22.1 16.35H26.5L28.15 18V21.8H23.7L15.5 30L24 38.5L34.25 28.25H36.5V32.75L25.6 43.65H21.5L9.25 31.4V28.6L21.5 16.35Z"/>
+</svg>

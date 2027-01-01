@@ -1,0 +1,15 @@
+[Unit]
+Description=Co-op Code Native Server (v0.2.0)
+Documentation=https://github.com/Willen131/Co-op-Code-PRO
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/coop-server
+Restart=on-failure
+RestartSec=3
+Environment=COOP_CODE_HOME=%h/.coop-code
+
+[Install]
+WantedBy=default.target

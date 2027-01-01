@@ -1,0 +1,210 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  rust-native:
+    name: Rust L0-L4, C++20 & Arch DAG
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Ensure native build and preview tools
+        run: |
+          if ! command -v cmake >/dev/null || ! command -v ninja >/dev/null || ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake ninja-build pkg-config g++ ffmpeg
+          fi
+          cmake --version
+          ninja --version
+          g++ --version | head -n 1
+          ffmpeg -version
+          google-chrome --version
+
+      - name: Cache whisper.cpp v1.8.2 source archive
+        id: whisper_cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/whisper-src
+          key: whisper-cpp-src-v1.8.2-bcee2558
+
+      - name: Fetch verified whisper.cpp v1.8.2 archive on cache miss
+        if: steps.whisper_cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .cache/whisper-src
+          curl -fsSL "https://codeload.github.com/ggml-org/whisper.cpp/tar.gz/refs/tags/v1.8.2" \
+            -o .cache/whisper-src/whisper.tar.gz
+          echo "bcee25589bb8052d9e155369f6759a05729a2022d2a8085c1aa4345108523077  .cache/whisper-src/whisper.tar.gz" \
+            | sha256sum -c -
+
+      - name: Setup Rust stable (Edition 2024)
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          components: clippy
+
+      - name: Cache Cargo registry & build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: rust-native-v020
+          cache-on-failure: true
+
+      - name: Verify 5-Layer Architecture DAG, Contracts & xtask tests
+        run: |
+          cargo test -p xtask --locked
+          cargo xtask arch
+          cargo xtask contracts
+          cargo xtask contracts generate --check
+
+      - name: Build & test C++20 static libraries + CEF protocol sidecar
+        run: |
+          cmake -S . -B build/native-cpp -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/native-cpp --target all os_capture_test --parallel
+          ./build/native-cpp/native-cpp/os-capture/os_capture_test
+          ./build/native-cpp/native-cpp/media-recorder/recorder_smoke_test
+          cmake -S native-cpp/speech-engine -B build/speech-test -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+          cmake --build build/speech-test --parallel
+          ctest --test-dir build/speech-test --no-tests=error --output-on-failure
+          cmake -S extensions/embedded-browser-cef -B build/cef-standalone -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCOOP_WITH_CEF=OFF
+          cmake --build build/cef-standalone --parallel
+          ctest --test-dir build/cef-standalone --output-on-failure
+
+      - name: Verify native CEF extension packaging via xtask
+        run: |
+          cargo xtask cef package \
+            --binary build/cef-standalone/coop-cef-sidecar \
+            --out-dir "$RUNNER_TEMP/cef-package-ci" \
+            --os linux \
+            --arch x86_64 \
+            --signing-seed-hex 1111111111111111111111111111111111111111111111111111111111111111 \
+            --json
+
+      - name: Check workspace and enforce forbidden Clippy lints
+        run: >-
+          cargo clippy --workspace --all-targets --locked --
+          -D clippy::unwrap_used -D clippy::expect_used -D clippy::todo
+          -D clippy::unimplemented -D clippy::dbg_macro -D warnings
+
+      - name: Test Rust workspace
+        run: cargo test --workspace --locked --no-fail-fast
+        env:
+          TMPDIR: ${{ runner.temp }}
+          COOP_CODE_HOME: ${{ runner.temp }}/coop-ci
+          COOP_TEST_PREVIEW_RUNTIME: "1"
+          COOP_CEF_SIDECAR_BIN: ${{ github.workspace }}/build/cef-standalone/coop-cef-sidecar
+
+  windows-core:
+    name: Windows desktop, server & core tests
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Setup Rust stable (MSVC)
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable-x86_64-pc-windows-msvc
+
+      - name: Cache Cargo registry & build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: windows-core-v020
+
+      - name: Build native binaries and test Windows core
+        shell: pwsh
+        env:
+          COOP_CODE_HOME: ${{ runner.temp }}\coop-ci
+          COOP_SERVER_HOST_ROOT: ${{ runner.temp }}\coop-host
+          COOP_TEST_PREVIEW_RUNTIME: "1"
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          # The default Windows temp path can contain an 8.3 alias and AppData,
+          # both intentionally rejected by the workspace access policy.
+          $scratch = Join-Path $env:RUNNER_TEMP 'coop-tests'
+          New-Item -ItemType Directory -Force -Path $scratch | Out-Null
+          $env:TMP = $scratch
+          $env:TEMP = $scratch
+          $env:COOP_TEST_SCRATCH_ROOT = $scratch
+          if (!(Get-Command ffmpeg.exe -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --yes --no-progress
+          }
+          ffmpeg.exe -version
+          # The desktop build scripts invoke cl, lib and rc directly.
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          cargo build --locked -p coop-desktop -p coop-server
+          cargo test --locked --no-fail-fast -p coop-desktop -p coop-server -p coop-sqlite -p coop-ffi-desktop-os -p coop-server-runtime -p coop-server-gateway
+
+  web-frontend:
+    name: Web & TS Packages fmt, typecheck, lint, test, build, Knip & i18n
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Setup Vite+ & cached pnpm workspace
+        uses: ./.github/actions/setup-ci-deps
+
+      - name: Check formatting
+        run: vp fmt --check
+
+      - name: Check i18n catalogs across 10 locales
+        run: node scripts/i18n-check.ts
+
+      - name: Typecheck all workspace packages
+        run: vp run typecheck
+
+      - name: Lint workspace TypeScript & JavaScript
+        run: vp run lint
+
+      - name: Check unused files & exports
+        run: vp run knip:check
+
+      - name: Install Playwright Chromium and system dependencies
+        working-directory: apps/web
+        run: node node_modules/playwright/cli.js install --with-deps chromium
+
+      # Compile the real wire exporters before Vitest starts its bounded test hooks.
+      - name: Build Rust contract test binaries
+        env:
+          CARGO_PROFILE_TEST_DEBUG: "0"
+        run: |
+          node --input-type=module <<'JS' >> "$GITHUB_ENV"
+          import { buildWireBinaries } from "./packages/contracts/test/rustWireBinaries.ts";
+          const { matrix, runtime } = buildWireBinaries();
+          console.log(`COOP_WIRE_MATRIX=${matrix}`);
+          console.log(`COOP_WIRE_RUNTIME=${runtime}`);
+          JS
+
+      - name: Run workspace, browser and render tests
+        run: vp test run --maxWorkers 2
+        env:
+          COOP_CODE_HOME: ${{ runner.temp }}/coop-web-ci
+          CARGO_PROFILE_TEST_DEBUG: "0"
+
+      - name: Build Web production bundle
+        env:
+          COOP_CODE_WEB_SOURCEMAP: "0"
+        run: vp run build

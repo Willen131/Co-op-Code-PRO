@@ -1,0 +1,77 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  // Exported types are part of our contracts even before they have consumers.
+  // Catalog entries remain synchronized with pnpm-lock.yaml until the next lockfile refresh.
+  "rules": { "types": "off", "nsTypes": "off", "catalog": "off" },
+  // Knip 6 uses a trailing ! for production. !pattern! excludes development helpers
+  // from that audit only, so knip:check still catches abandoned harnesses and fixtures.
+  "workspaces": {
+    ".": {
+      "project": ["*.{js,mjs,cjs,ts,mts,cts}", ".github/**/*.cjs"],
+      "vite": { "entry": [".github/**/*.test.cjs"] },
+      "vitest": { "entry": [".github/**/*.test.cjs"] },
+    },
+    "scripts": {
+      // Dev scripts run from package.json or Python. The release CLIs also run standalone.
+      "project": ["**/*.{js,mjs,cjs,jsx,ts,tsx,mts,cts}"],
+      "entry": [
+        "approval-journey/*.mjs",
+        "preview-journey/browser.mjs",
+        "knip-schemas.ts",
+        "setup-worktree.ts",
+        "apply-web-brand-assets.ts!",
+        "generate-release-notes.ts!",
+        "resolve-previous-release-tag.ts!",
+        "update-release-package-versions.ts!",
+      ],
+      // Only the development-only scenarios command invokes the e2e binary.
+      "ignoreDependencies": ["esbuild", "e2e!"],
+      "ignoreIssues": {
+        "lib/brand-assets.ts": ["exports"],
+        "lib/dev-ports.ts": ["exports"],
+      },
+    },
+    "apps/web": {
+      "project": [
+        "**/*.{js,mjs,cjs,jsx,ts,tsx,mts,cts}!",
+        "!test/**!",
+        "!vite/**!",
+        "!src/test-fixtures.ts!",
+        "!src/components/chat/MessagesTimeline.{harness.tsx,mockState.ts}!",
+      ],
+      "entry": [
+        "scripts/test-browser.mjs",
+        "scripts/warm-dep-cache.ts",
+        "scripts/verify-built-boot.ts",
+        "test/fixtures/**/*.mjs",
+      ],
+      "ignoreIssues": { "src/components/ui/*.tsx": ["exports", "nsExports", "duplicates"] },
+    },
+    "packages/contracts": {
+      // Wire/schema contracts are also consumed by Rust codegen (`core/xtask`) and external clients.
+      "includeEntryExports": false,
+      "project": ["**/*.{js,mjs,cjs,jsx,ts,tsx,mts,cts}!", "!test/**!"],
+    },
+    "packages/client-runtime": {
+      "includeEntryExports": true,
+      "project": [
+        "**/*.{js,mjs,cjs,jsx,ts,tsx,mts,cts}!",
+        "!src/connection/supervisor.harness.ts!",
+        "!src/state/orchestrationV2TestFixtures.ts!",
+      ],
+    },
+    "packages/source-control-*": {
+      "includeEntryExports": false,
+    },
+    "packages/shared": {
+      "includeEntryExports": false,
+      "project": ["**/*.{js,mjs,cjs,jsx,ts,tsx,mts,cts}!", "!src/testing/**!"],
+    },
+    "packages/*": {
+      "includeEntryExports": true,
+    },
+    "oxlint-plugin-coop": {
+      "project": ["**/*.{js,mjs,cjs,jsx,ts,tsx,mts,cts}!", "!test/**!"],
+    },
+  },
+}

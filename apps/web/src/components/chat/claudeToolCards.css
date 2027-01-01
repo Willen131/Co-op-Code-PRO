@@ -1,0 +1,210 @@
+:root {
+  --activity-label-size: 13px;
+  --cmd-mono-font: var(--font-mono);
+  --cmd-card-bg: var(--bg-subcard);
+  --cmd-card-border: var(--border-hairline);
+  --cmd-card-border-error: color-mix(in srgb, var(--error) 36%, transparent);
+  --cmd-card-shadow: none;
+  --cmd-well-bg: var(--bg-card);
+  --cmd-well-border: var(--border-hairline);
+  --cmd-header-text: var(--text-muted);
+  --cmd-header-hover: var(--text-primary);
+  --cmd-header-open: var(--text-secondary);
+  --cmd-prompt-color: var(--text-faint);
+  --cmd-stdout-text: var(--text-secondary);
+  --cmd-stderr-text: var(--error-foreground);
+  --cmd-footer-text: var(--text-muted);
+  --cmd-tok-cmd: var(--accent-soft-fg);
+  --cmd-tok-flag: var(--text-secondary);
+  --cmd-tok-str: var(--emerald-accent);
+  --cmd-tok-var: var(--warning-foreground);
+  --cmd-tok-type: var(--text-primary);
+  --cmd-tok-op: var(--text-muted);
+  --cmd-tok-comment: var(--text-faint);
+  --cmd-tok-plain: var(--text-primary);
+  --diff-pill-add-bg: var(--accent-soft);
+  --diff-pill-add-fg: var(--accent-soft-fg);
+  --diff-pill-del-bg: var(--error-surface);
+  --diff-pill-del-fg: var(--error-foreground);
+  --diff-line-add-bg: color-mix(in srgb, var(--emerald-accent) 10%, transparent);
+  --diff-line-del-bg: color-mix(in srgb, var(--error) 10%, transparent);
+  --diff-line-hunk-fg: var(--text-muted);
+  --cmd-trigger-error: var(--error-foreground);
+  --cmd-trigger-warn: var(--warning-foreground);
+  --cmd-err-well-bg: var(--error-surface);
+  --cmd-err-well-border: color-mix(in srgb, var(--error) 28%, transparent);
+  --cmd-err-well-fg: var(--error-foreground);
+  --thinking-body-fg: var(--text-muted);
+  --thinking-rail-border: var(--border-strong);
+  --cmd-body-prose: var(--text-secondary);
+  --cmd-line-num: var(--text-faint);
+  --cmd-badge-bg: var(--bg-track);
+  --cmd-badge-border: var(--border-hairline);
+}
+
+[data-claude-mono],
+[data-claude-well-code],
+[data-claude-stdout],
+[data-claude-diff-line] {
+  font-family: var(--cmd-mono-font);
+}
+
+[data-claude-trigger] {
+  color: var(--cmd-header-text);
+  transition: color 120ms ease-out;
+}
+
+[data-claude-trigger][data-expanded="true"] {
+  color: var(--cmd-header-open);
+}
+
+:where([role="button"]:is(:hover, :focus-visible))
+  > div
+  > [data-claude-trigger]:not([data-failed], [data-warning]) {
+  color: var(--foreground);
+}
+
+[data-claude-trigger][data-failed="true"],
+[data-claude-trigger][data-failed="true"]:hover,
+[data-claude-trigger][data-failed="true"][data-expanded="true"] {
+  color: var(--cmd-trigger-error);
+}
+
+[data-claude-trigger][data-warning="true"],
+[data-claude-trigger][data-warning="true"]:hover {
+  color: var(--cmd-trigger-warn);
+}
+
+[data-claude-error-well] {
+  background-color: var(--cmd-err-well-bg);
+  border: 1px solid var(--cmd-err-well-border);
+  border-radius: 12px;
+  padding: 10px 14px;
+  color: var(--cmd-err-well-fg);
+}
+
+[data-claude-thinking-body] {
+  color: var(--thinking-body-fg);
+  font-size: var(--activity-label-size);
+  font-weight: 400;
+  line-height: 1.5;
+  background-color: var(--bg-subcard);
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+}
+
+[data-claude-badge] {
+  font-variant-numeric: tabular-nums;
+  background-color: var(--cmd-badge-bg);
+  border: 1px solid var(--cmd-badge-border);
+  color: var(--cmd-header-open);
+}
+
+[data-claude-thinking-body] > .chat-markdown {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+[data-claude-card] {
+  background-color: var(--cmd-card-bg);
+  border: 1px solid var(--cmd-card-border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  box-shadow: none;
+}
+
+[data-claude-card][data-error="true"] {
+  border-color: var(--cmd-card-border-error);
+}
+
+[data-claude-well] {
+  background-color: var(--cmd-well-bg);
+  border: 1px solid var(--cmd-well-border);
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+
+[data-claude-well-code] {
+  font-size: 12.5px;
+  line-height: 1.62;
+}
+
+[data-claude-stdout] {
+  font-size: 12px;
+  line-height: 1.55;
+  max-height: 240px;
+}
+
+[data-claude-diff-well] {
+  max-height: 260px;
+}
+
+[data-claude-action] {
+  color: var(--cmd-header-text);
+  transition:
+    color 150ms ease,
+    background-color 150ms ease;
+}
+
+[data-claude-action]:hover {
+  color: var(--cmd-header-hover);
+  background-color: var(--bg-track);
+}
+
+[data-claude-tok="cmd"] {
+  color: var(--cmd-tok-cmd);
+}
+[data-claude-tok="flag"] {
+  color: var(--cmd-tok-flag);
+}
+[data-claude-tok="str"] {
+  color: var(--cmd-tok-str);
+}
+[data-claude-tok="var"] {
+  color: var(--cmd-tok-var);
+}
+[data-claude-tok="type"] {
+  color: var(--cmd-tok-type);
+}
+[data-claude-tok="op"] {
+  color: var(--cmd-tok-op);
+}
+[data-claude-tok="comment"] {
+  color: var(--cmd-tok-comment);
+}
+[data-claude-tok="plain"] {
+  color: var(--cmd-tok-plain);
+}
+
+[data-claude-pill="add"] {
+  background-color: var(--diff-pill-add-bg);
+  color: var(--diff-pill-add-fg);
+}
+
+[data-claude-pill="del"] {
+  background-color: var(--diff-pill-del-bg);
+  color: var(--diff-pill-del-fg);
+}
+
+[data-claude-diff-line] {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--cmd-stdout-text);
+}
+
+[data-claude-diff-line="add"] {
+  background-color: var(--diff-line-add-bg);
+  color: var(--diff-pill-add-fg);
+}
+
+[data-claude-diff-line="del"] {
+  background-color: var(--diff-line-del-bg);
+  color: var(--diff-pill-del-fg);
+}
+
+[data-claude-diff-line="hunk"] {
+  color: var(--diff-line-hunk-fg);
+}
+[data-claude-diff-line="meta"] {
+  color: var(--cmd-footer-text);
+}

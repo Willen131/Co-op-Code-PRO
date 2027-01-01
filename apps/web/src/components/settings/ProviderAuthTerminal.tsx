@@ -1,0 +1,83 @@
+import type { ProviderAuthResponse } from "@coop-code/contracts";
+import { useGT } from "gt-react";
+import { useEffect, useRef, useState } from "react";
+import { GhosttyTerminalSurface } from "../../terminal/ghostty/surface";
+import { ensureLocalApi } from "../../localApi";
+import { useStableCallback } from "../../hooks/useStableCallback";
+import { terminalThemeFromApp } from "../../terminal/terminalTheme";
+
+export default function ProviderAuthTerminal({
+  output,
+  outputOffset,
+  onResponse,
+}: {
+  readonly output: string;
+  readonly outputOffset?: number | undefined;
+  readonly onResponse: (response: Extract<ProviderAuthResponse, { type: "terminal" }>) => void;
+}) {
+  const gt = useGT();
+  const [surface, setSurface] = useState<GhosttyTerminalSurface | null>(null);
+  const written = useRef(0);
+  const [error, setError] = useState<string | null>(null);
+  // The surface captures its callbacks once at creation.
+  const respond = useStableCallback(onResponse);
+  const offset = outputOffset ?? output.length;
+  useEffect(() => {
+    if (!surface) return;
+    const delta = offset - written.current;
+    if (delta > 0 && delta <= output.length) surface.write(output.slice(-delta));
+    else if (delta !== 0) surface.resetAndWrite(output);
+    written.current = offset;
+  }, [surface, output, offset]);
+  const mountSurface = (element: HTMLDivElement) => {
+    const controller = new AbortController();
+    void GhosttyTerminalSurface.create(element, {
+      theme: terminalThemeFromApp(element),
+      font: { size: 13 },
+      onData: (data) => respond({ type: "terminal", data }),
+      onBinary: (data) => respond({ type: "terminal", data, binary: true }),
+      onReply: (data) => respond({ type: "terminal", data }),
+      onResize: (cols, rows) => respond({ type: "terminal", data: "", size: { cols, rows } }),
+      onSelectionChange: () => {},
+      beforeKey: (event) => event.key !== "Tab",
+      onLinkActivate: (url) => {
+        if (/^https?:\/\//i.test(url))
+          void ensureLocalApi()
+            .shell.openExternal(url)
+            .catch(() => setError(gt("Could not open the provider link.")));
+      },
+    })
+      .then((terminal) => {
+        if (controller.signal.aborted) {
+          terminal.dispose();
+          return;
+        }
+        controller.signal.addEventListener("abort", () => terminal.dispose(), { once: true });
+        written.current = 0;
+        setSurface(terminal);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setError(gt("Could not load the sign-in terminal. Cancel and retry sign-in."));
+        }
+      });
+    return () => {
+      controller.abort();
+      setSurface(null);
+    };
+  };
+  return (
+    <>
+      <div
+        ref={mountSurface}
+        aria-label={gt("Provider sign-in terminal")}
+        className="relative h-64 overflow-hidden rounded-md border border-border"
+      />
+      {error ? (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </>
+  );
+}

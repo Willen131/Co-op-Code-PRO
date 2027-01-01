@@ -1,0 +1,23 @@
+[package]
+name = "coop-ffi-desktop-os"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+base64.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", features = [
+  "Data_Xml_Dom",
+  "UI_Notifications",
+  "Win32_System_Com",
+  "Win32_System_Registry",
+  "Win32_UI_Notifications",
+] }
+windows-core = "0.62.2"
+
+[lints]
+workspace = true
